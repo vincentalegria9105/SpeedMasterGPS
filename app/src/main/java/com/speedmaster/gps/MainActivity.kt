@@ -36,6 +36,15 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.runtime.DisposableEffect
+import org.osmdroid.config.Configuration
+import org.osmdroid.tileprovider.tilesource.TileSourceFactory
+import org.osmdroid.util.GeoPoint
+import org.osmdroid.views.MapView
+import org.osmdroid.views.overlay.Marker
+import org.osmdroid.views.overlay.Polyline
 import androidx.core.content.ContextCompat
 import com.google.android.gms.location.*
 import com.google.gson.Gson
@@ -83,7 +92,7 @@ class MainActivity : ComponentActivity() {
     var alert by remember { mutableIntStateOf(130) }
     var alertEnabled by remember { mutableStateOf(true) }
     var trips by remember { mutableStateOf(loadTrips(ctx)) }
-    var points by remember { mutableStateOf(listOf<Pair<Float,Float>>()) }
+    var points by remember { mutableStateOf(listOf<Pair<Double,Double>>()) }
     var lastTime by remember { mutableLongStateOf(0L) }
     var lastLoc by remember { mutableStateOf<Location?>(null) }
     LaunchedEffect(running) { while(running) {
@@ -96,7 +105,7 @@ class MainActivity : ComponentActivity() {
                 maxSpeed=max(maxSpeed,speed)
                 if(lastLoc!=null && l.time!=lastTime) { val d=lastLoc!!.distanceTo(l).toDouble()/1000.0; if(d<0.15 && d>0.0002) distance+=d }
                 lastLoc=l; lastTime=l.time
-                points=(points+Pair((l.latitude*1000).toFloat(),(l.longitude*1000).toFloat())).takeLast(80)
+                points=(points+Pair(l.latitude,l.longitude)).takeLast(1500)
                 if(alertEnabled && speed>=alert) (ctx.getSystemService(Context.VIBRATOR_SERVICE) as? Vibrator)?.vibrate(VibrationEffect.createOneShot(180,VibrationEffect.DEFAULT_AMPLITUDE))
             }
         }
@@ -115,7 +124,7 @@ class MainActivity : ComponentActivity() {
                 Spacer(Modifier.width(10.dp)); Column(Modifier.weight(1f)){ Text("SPEEDMASTER",color=Color.White,fontWeight=FontWeight.Black,letterSpacing=2.sp); Text("GPS PERFORMANCE",color=Gold,fontSize=9.sp,letterSpacing=2.sp) }
                 Icon(Icons.Filled.GpsFixed,null,tint=Green)
             }
-            Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)){ listOf("Medidor","Recorridos","Ajustes").forEach { t -> Box(Modifier.weight(1f).background(if(tab==t) Color(0xFF173128) else Panel,RoundedCornerShape(12.dp)).clickable{tab=t}.padding(vertical=11.dp),contentAlignment=Alignment.Center){ Text(t,color=if(tab==t) Green else Muted,fontSize=12.sp,fontWeight=FontWeight.SemiBold) } } }
+            Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)){ listOf("Medidor","Mapa","Recorridos","Ajustes").forEach { t -> Box(Modifier.weight(1f).background(if(tab==t) Color(0xFF173128) else Panel,RoundedCornerShape(12.dp)).clickable{tab=t}.padding(vertical=11.dp),contentAlignment=Alignment.Center){ Text(t,color=if(tab==t) Green else Muted,fontSize=12.sp,fontWeight=FontWeight.SemiBold) } } }
             Spacer(Modifier.height(14.dp))
             when(tab) {
                 "Medidor" -> {
@@ -150,6 +159,18 @@ class MainActivity : ComponentActivity() {
                         Text("TIEMPO DE VIAJE  %02d:%02d:%02d".format(seconds/3600,(seconds/60)%60,seconds%60),color=Muted,fontSize=10.sp,letterSpacing=1.sp)
                     }
                 }
+                "Mapa" -> {
+                    Text("MAPA EN TIEMPO REAL",color=Gold,fontWeight=FontWeight.Bold,fontSize=13.sp,letterSpacing=1.sp)
+                    Spacer(Modifier.height(8.dp))
+                    Text(if(points.isEmpty()) "Inicia un recorrido para dibujar tu ruta GPS." else "Ruta GPS · " + points.size + " puntos registrados",color=Muted,fontSize=11.sp)
+                    Spacer(Modifier.height(10.dp))
+                    Box(Modifier.fillMaxWidth().weight(1f).border(1.dp,Color(0xFF24413B),RoundedCornerShape(20.dp)).background(Panel,RoundedCornerShape(20.dp)).padding(4.dp)) { LiveRouteMap(points,Modifier.fillMaxSize()) }
+                    Spacer(Modifier.height(10.dp))
+                    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+                        MetricCard("DISTANCIA","%.2f".format(distance),"km",Icons.Filled.Route,Gold,Modifier.weight(1f))
+                        MetricCard("MÁXIMA","%.1f".format(maxSpeed),"km/h",Icons.Filled.TrendingUp,edge,Modifier.weight(1f))
+                    }
+                }
                 "Recorridos" -> {
                     Text("HISTORIAL DE VIAJES",color=Gold,fontWeight=FontWeight.Bold,fontSize=13.sp,letterSpacing=1.sp); Spacer(Modifier.height(10.dp))
                     if(trips.isEmpty()) Box(Modifier.fillMaxSize(),contentAlignment=Alignment.Center){ Text("Tus recorridos guardados aparecerán aquí.",color=Muted) }
@@ -171,7 +192,7 @@ class MainActivity : ComponentActivity() {
     }
 }
 @Composable fun Metric(label:String,value:String){ Column(horizontalAlignment=Alignment.CenterHorizontally){ Text(value,color=Color.White,fontSize=16.sp,fontWeight=FontWeight.Bold); Text(label,color=Muted,fontSize=8.sp,letterSpacing=1.sp) } }
-@Composable fun RouteCanvas(points:List<Pair<Float,Float>>,modifier:Modifier=Modifier){ Canvas(modifier){ drawLine(Color(0xFF263936),Offset(size.width*.08f,size.height*.5f),Offset(size.width*.92f,size.height*.5f),strokeWidth=1f); drawLine(Color(0xFF263936),Offset(size.width*.5f,size.height*.08f),Offset(size.width*.5f,size.height*.92f),strokeWidth=1f); if(points.size>1){ val xs=points.map{it.first}; val ys=points.map{it.second}; val minX=xs.minOrNull()!!; val maxX=xs.maxOrNull()!!; val minY=ys.minOrNull()!!; val maxY=ys.maxOrNull()!!; val dx=(maxX-minX).coerceAtLeast(.0001f); val dy=(maxY-minY).coerceAtLeast(.0001f); val p=Path(); points.forEachIndexed{i,v-> val x=size.width*.12f+(v.first-minX)/dx*size.width*.76f; val y=size.height*.12f+(v.second-minY)/dy*size.height*.76f; if(i==0)p.moveTo(x,y) else p.lineTo(x,y) }; drawPath(p,Green,style=Stroke(width=4f,cap=StrokeCap.Round)); val v=points.last(); drawCircle(Gold,7f,Offset(size.width*.12f+(v.first-minX)/dx*size.width*.76f,size.height*.12f+(v.second-minY)/dy*size.height*.76f)) } else { drawCircle(Green,4f,Offset(size.width/2,size.height/2)) } } }
+@Composable fun RouteCanvas(points:List<Pair<Double,Double>>,modifier:Modifier=Modifier){ Canvas(modifier){ drawLine(Color(0xFF263936),Offset(size.width*.08f,size.height*.5f),Offset(size.width*.92f,size.height*.5f),strokeWidth=1f); drawLine(Color(0xFF263936),Offset(size.width*.5f,size.height*.08f),Offset(size.width*.5f,size.height*.92f),strokeWidth=1f); if(points.size>1){ val xs=points.map{it.first.toFloat()}; val ys=points.map{it.second.toFloat()}; val minX=xs.minOrNull()!!; val maxX=xs.maxOrNull()!!; val minY=ys.minOrNull()!!; val maxY=ys.maxOrNull()!!; val dx=(maxX-minX).coerceAtLeast(.0001f); val dy=(maxY-minY).coerceAtLeast(.0001f); val p=Path(); points.forEachIndexed{i,v-> val x=size.width*.12f+(v.first.toFloat()-minX)/dx*size.width*.76f; val y=size.height*.12f+(v.second.toFloat()-minY)/dy*size.height*.76f; if(i==0)p.moveTo(x,y) else p.lineTo(x,y) }; drawPath(p,Green,style=Stroke(width=4f,cap=StrokeCap.Round)); val v=points.last(); drawCircle(Gold,7f,Offset(size.width*.12f+(v.first-minX)/dx*size.width*.76f,size.height*.12f+(v.second-minY)/dy*size.height*.76f)) } else { drawCircle(Green,4f,Offset(size.width/2,size.height/2)) } } }
 private fun loadTrips(c:Context):List<Trip> = try { Gson().fromJson(c.getSharedPreferences("speedmaster",0).getString("trips","[]"),object:TypeToken<List<Trip>>(){}.type) ?: emptyList() } catch(_:Exception){ emptyList() }
 private fun saveTrips(c:Context,t:List<Trip>){ c.getSharedPreferences("speedmaster",0).edit().putString("trips",Gson().toJson(t)).apply() }
 
@@ -235,4 +256,26 @@ fun SpeedGauge(speed:Double,unit:String,color:Color,modifier:Modifier=Modifier){
         Text(unit,color=animatedColor,fontSize=15.sp,fontWeight=FontWeight.Bold,letterSpacing=2.sp)
       }
     }
+}
+
+@Composable
+fun LiveRouteMap(points:List<Pair<Double,Double>>,modifier:Modifier=Modifier){
+    val ctx=LocalContext.current
+    val map=remember {
+        Configuration.getInstance().userAgentValue=ctx.packageName
+        MapView(ctx).apply { setTileSource(TileSourceFactory.MAPNIK); setMultiTouchControls(true); controller.setZoom(14.5) }
+    }
+    AndroidView(factory={map},modifier=modifier,update={view->
+        view.overlays.clear()
+        if(points.isNotEmpty()){
+            val geo=points.map{GeoPoint(it.first,it.second)}
+            val line=Polyline().apply { setPoints(geo); outlinePaint.color=android.graphics.Color.rgb(0,229,160); outlinePaint.strokeWidth=9f }
+            view.overlays.add(line)
+            val marker=Marker(view).apply { position=geo.last(); title="Posición actual"; snippet="Último punto GPS registrado"; setAnchor(Marker.ANCHOR_CENTER,Marker.ANCHOR_BOTTOM) }
+            view.overlays.add(marker)
+            view.controller.animateTo(geo.last())
+        } else { view.controller.setZoom(3.0); view.controller.setCenter(GeoPoint(20.0,0.0)) }
+        view.invalidate()
+    })
+    DisposableEffect(map){ onDispose { map.onDetach() } }
 }
