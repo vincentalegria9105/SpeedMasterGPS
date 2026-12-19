@@ -6,7 +6,18 @@ plugins {
 android {
     namespace = "com.speedmaster.gps"
     compileSdk = 35
-    defaultConfig { applicationId = "com.speedmaster.gps"; minSdk = 26; targetSdk = 35; versionCode = 1; versionName = "1.0.0" }
+    defaultConfig { applicationId = "com.speedmaster.gps"; minSdk = 26; targetSdk = 35; versionCode = 20; versionName = "1.0.20" }
+    signingConfigs {
+        getByName("debug") {
+            storeFile = file("speedmaster-debug.keystore")
+            storePassword = "android"
+            keyAlias = "androiddebugkey"
+            keyPassword = "android"
+        }
+    }
+    buildTypes {
+        getByName("debug") { signingConfig = signingConfigs.getByName("debug") }
+    }
     buildFeatures { compose = true }
     compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
     kotlinOptions { jvmTarget = "17" }
