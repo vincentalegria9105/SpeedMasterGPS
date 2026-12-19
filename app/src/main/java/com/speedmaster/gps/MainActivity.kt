@@ -121,7 +121,7 @@ class MainActivity : ComponentActivity() {
                 "Medidor" -> {
                     Row(horizontalArrangement=Arrangement.spacedBy(8.dp),modifier=Modifier.fillMaxWidth()){ listOf("Carro","Bicicleta","Caminar").forEach { m -> Box(Modifier.weight(1f).background(if(mode==m) Color(0xFF1B2B27) else Panel,RoundedCornerShape(10.dp)).clickable{mode=m}.padding(10.dp),contentAlignment=Alignment.Center){ Text(m,color=if(mode==m) Green else Muted,fontSize=12.sp) } } }
                     Spacer(Modifier.height(14.dp))
-                    Box(Modifier.fillMaxWidth().weight(1f).border(2.dp,color.copy(alpha=if(speed>=130) 0.95f else 0.55f),RoundedCornerShape(26.dp)).shadow(14.dp,color.copy(alpha=0.14f),RoundedCornerShape(26.dp)).background(Panel,RoundedCornerShape(26.dp)).padding(14.dp)) {
+                    Box(Modifier.fillMaxWidth().weight(1f).border(2.dp,color.copy(alpha=if(speed>=130) 0.95f else 0.55f),RoundedCornerShape(26.dp)).shadow(14.dp,RoundedCornerShape(26.dp),ambientColor=color.copy(alpha=0.14f),spotColor=color.copy(alpha=0.14f)).background(Panel,RoundedCornerShape(26.dp)).padding(14.dp)) {
                         Column(Modifier.fillMaxSize(),horizontalAlignment=Alignment.CenterHorizontally) {
                             Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween){ Text(if(running) "GPS ACTIVO" else "LISTO PARA MEDIR",color=if(running) Green else Muted,fontSize=10.sp,letterSpacing=1.5.sp); Text(if(speed>=130) "⚠ ALERTA" else "● GPS",color=if(speed>=130) Color.Red else Muted,fontSize=10.sp) }
                             Spacer(Modifier.height(10.dp))
