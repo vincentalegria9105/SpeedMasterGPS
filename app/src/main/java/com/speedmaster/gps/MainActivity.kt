@@ -197,7 +197,8 @@ fun MetricCard(label:String,value:String,unit:String,icon:androidx.compose.ui.gr
 fun SpeedGauge(speed:Double,unit:String,color:Color,modifier:Modifier=Modifier){
     val animatedSpeed by androidx.compose.animation.core.animateFloatAsState(targetValue=speed.toFloat().coerceIn(0f,220f),animationSpec=tween(450),label="speed")
     val animatedColor by androidx.compose.animation.animateColorAsState(targetValue=color,animationSpec=tween(350),label="gaugeColor")
-    Canvas(modifier){
+    Box(modifier){
+      Canvas(Modifier.fillMaxSize()){
         val side=minOf(size.width,size.height)
         val cx=size.width/2f
         val cy=size.height/2f
@@ -229,8 +230,9 @@ fun SpeedGauge(speed:Double,unit:String,color:Color,modifier:Modifier=Modifier){
         drawCircle(animatedColor.copy(alpha=.20f),side*.045f,Offset(cx,cy))
         drawCircle(animatedColor,side*.025f,Offset(cx,cy))
     }
-    Column(modifier, horizontalAlignment=Alignment.CenterHorizontally, verticalArrangement=Arrangement.Center){
+      Column(Modifier.fillMaxSize(), horizontalAlignment=Alignment.CenterHorizontally, verticalArrangement=Arrangement.Center){
         Text(speed.toInt().toString(),fontSize=65.sp,fontWeight=FontWeight.Light,color=Color.White,letterSpacing=(-3).sp)
         Text(unit,color=animatedColor,fontSize=15.sp,fontWeight=FontWeight.Bold,letterSpacing=2.sp)
+      }
     }
 }
