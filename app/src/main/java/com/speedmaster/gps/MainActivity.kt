@@ -43,6 +43,7 @@ import org.osmdroid.config.Configuration
 import org.osmdroid.tileprovider.tilesource.TileSourceFactory
 import org.osmdroid.util.GeoPoint
 import org.osmdroid.views.MapView
+import org.osmdroid.views.overlay.CopyrightOverlay
 import org.osmdroid.views.overlay.Marker
 import org.osmdroid.views.overlay.Polyline
 import androidx.core.content.ContextCompat
@@ -192,7 +193,7 @@ class MainActivity : ComponentActivity() {
     }
 }
 @Composable fun Metric(label:String,value:String){ Column(horizontalAlignment=Alignment.CenterHorizontally){ Text(value,color=Color.White,fontSize=16.sp,fontWeight=FontWeight.Bold); Text(label,color=Muted,fontSize=8.sp,letterSpacing=1.sp) } }
-@Composable fun RouteCanvas(points:List<Pair<Double,Double>>,modifier:Modifier=Modifier){ Canvas(modifier){ drawLine(Color(0xFF263936),Offset(size.width*.08f,size.height*.5f),Offset(size.width*.92f,size.height*.5f),strokeWidth=1f); drawLine(Color(0xFF263936),Offset(size.width*.5f,size.height*.08f),Offset(size.width*.5f,size.height*.92f),strokeWidth=1f); if(points.size>1){ val xs=points.map{it.first.toFloat()}; val ys=points.map{it.second.toFloat()}; val minX=xs.minOrNull()!!; val maxX=xs.maxOrNull()!!; val minY=ys.minOrNull()!!; val maxY=ys.maxOrNull()!!; val dx=(maxX-minX).coerceAtLeast(.0001f); val dy=(maxY-minY).coerceAtLeast(.0001f); val p=Path(); points.forEachIndexed{i,v-> val x=size.width*.12f+(v.first.toFloat()-minX)/dx*size.width*.76f; val y=size.height*.12f+(v.second.toFloat()-minY)/dy*size.height*.76f; if(i==0)p.moveTo(x,y) else p.lineTo(x,y) }; drawPath(p,Green,style=Stroke(width=4f,cap=StrokeCap.Round)); val v=points.last(); drawCircle(Gold,7f,Offset(size.width*.12f+(v.first-minX)/dx*size.width*.76f,size.height*.12f+(v.second-minY)/dy*size.height*.76f)) } else { drawCircle(Green,4f,Offset(size.width/2,size.height/2)) } } }
+@Composable fun RouteCanvas(points:List<Pair<Double,Double>>,modifier:Modifier=Modifier){ Canvas(modifier){ drawLine(Color(0xFF263936),Offset(size.width*.08f,size.height*.5f),Offset(size.width*.92f,size.height*.5f),strokeWidth=1f); drawLine(Color(0xFF263936),Offset(size.width*.5f,size.height*.08f),Offset(size.width*.5f,size.height*.92f),strokeWidth=1f); if(points.size>1){ val xs=points.map{it.first.toFloat()}; val ys=points.map{it.second.toFloat()}; val minX=xs.minOrNull()!!; val maxX=xs.maxOrNull()!!; val minY=ys.minOrNull()!!; val maxY=ys.maxOrNull()!!; val dx=(maxX-minX).coerceAtLeast(.0001f); val dy=(maxY-minY).coerceAtLeast(.0001f); val p=Path(); points.forEachIndexed{i,v-> val x=size.width*.12f+(v.first.toFloat()-minX)/dx*size.width*.76f; val y=size.height*.12f+(v.second.toFloat()-minY)/dy*size.height*.76f; if(i==0)p.moveTo(x,y) else p.lineTo(x,y) }; drawPath(p,Green,style=Stroke(width=4f,cap=StrokeCap.Round)); val v=points.last(); drawCircle(Gold,7f,Offset(size.width*.12f+(v.first.toFloat()-minX)/dx*size.width*.76f,size.height*.12f+(v.second.toFloat()-minY)/dy*size.height*.76f)) } else { drawCircle(Green,4f,Offset(size.width/2,size.height/2)) } } }
 private fun loadTrips(c:Context):List<Trip> = try { Gson().fromJson(c.getSharedPreferences("speedmaster",0).getString("trips","[]"),object:TypeToken<List<Trip>>(){}.type) ?: emptyList() } catch(_:Exception){ emptyList() }
 private fun saveTrips(c:Context,t:List<Trip>){ c.getSharedPreferences("speedmaster",0).edit().putString("trips",Gson().toJson(t)).apply() }
 
@@ -267,6 +268,7 @@ fun LiveRouteMap(points:List<Pair<Double,Double>>,modifier:Modifier=Modifier){
     }
     AndroidView(factory={map},modifier=modifier,update={view->
         view.overlays.clear()
+        view.overlays.add(CopyrightOverlay(ctx))
         if(points.isNotEmpty()){
             val geo=points.map{GeoPoint(it.first,it.second)}
             val line=Polyline().apply { setPoints(geo); outlinePaint.color=android.graphics.Color.rgb(0,229,160); outlinePaint.strokeWidth=9f }
