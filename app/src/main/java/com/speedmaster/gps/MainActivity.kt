@@ -87,7 +87,7 @@ class MainActivity : ComponentActivity() {
     var lastTime by remember { mutableLongStateOf(0L) }
     var lastLoc by remember { mutableStateOf<Location?>(null) }
     LaunchedEffect(running) { while(running) {
-        kotlinx.coroutines.delay(500)
+        kotlinx.coroutines.delay(1000)
         val l=latestLocation
         if(l!=null && l.hasAccuracy() && l.accuracy<45) {
             val raw=l.speed.toDouble()*3.6
@@ -126,21 +126,29 @@ class MainActivity : ComponentActivity() {
                             Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween){ Text(if(running) "GPS ACTIVO" else "LISTO PARA MEDIR",color=if(running) Green else Muted,fontSize=10.sp,letterSpacing=1.5.sp); Text(if(speed>=130) "⚠ ALERTA" else "● GPS",color=if(speed>=130) Color.Red else Muted,fontSize=10.sp) }
                             Spacer(Modifier.height(10.dp))
                             Row(verticalAlignment=Alignment.CenterVertically){ Text(if(unit=="km/h") "km/h" else "mph",color=Gold,fontSize=13.sp); Spacer(Modifier.width(7.dp)); Text("·",color=Muted); Spacer(Modifier.width(7.dp)); Text("%.1f %s".format(if(unit=="km/h") display*0.621371 else display/0.621371,if(unit=="km/h") "mph" else "km/h"),color=Muted,fontSize=12.sp) }
-                            Text(display.toInt().toString(),fontSize=88.sp,fontWeight=FontWeight.ExtraLight,color=Color.White,letterSpacing=(-5).sp)
+                            SpeedGauge(speed=display, unit=unit, color=edge, modifier=Modifier.fillMaxWidth().height(220.dp))
                             Text("VELOCIDAD ACTUAL",fontSize=10.sp,color=Muted,letterSpacing=2.sp)
                             Spacer(Modifier.height(12.dp))
-                            Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceEvenly){ Metric("MÁXIMA","%.1f".format(mainMax)); Metric("PROMEDIO","%.1f".format(mainAvg)); Metric("DISTANCIA","%.2f km".format(distance)) }
+                            Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)){
+                                MetricCard("MÁXIMA","%.1f".format(mainMax),unit,Icons.Filled.TrendingUp,edge,Modifier.weight(1f))
+                                MetricCard("PROMEDIO","%.1f".format(mainAvg),unit,Icons.Filled.ShowChart,Green,Modifier.weight(1f))
+                                MetricCard("DISTANCIA","%.2f".format(distance),"km",Icons.Filled.Route,Gold,Modifier.weight(1f))
+                            }
                             Spacer(Modifier.height(16.dp))
                             RouteCanvas(points,Modifier.fillMaxWidth().weight(1f).background(Color(0xFF0A1112),RoundedCornerShape(14.dp)))
                             Spacer(Modifier.height(12.dp))
                             Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(10.dp)){
-                                Button(onClick={ if(!running){ if(ContextCompat.checkSelfPermission(ctx,Manifest.permission.ACCESS_FINE_LOCATION)!=PackageManager.PERMISSION_GRANTED && ContextCompat.checkSelfPermission(ctx,Manifest.permission.ACCESS_COARSE_LOCATION)!=PackageManager.PERMISSION_GRANTED) ask() else {running=true;start()} } else { running=false;stop(); if(distance>0.001){ val sdf=SimpleDateFormat("dd/MM/yyyy HH:mm",Locale.getDefault()); trips=trips+Trip(sdf.format(Date()),mode,distance,mainAvg,maxSpeed,seconds); saveTrips(ctx,trips) } } },modifier=Modifier.weight(1f),colors=ButtonDefaults.buttonColors(containerColor=if(running) Color(0xFF57232B) else Green)){ Icon(if(running) Icons.Filled.Stop else Icons.Filled.PlayArrow,null); Spacer(Modifier.width(5.dp)); Text(if(running) "FINALIZAR" else "INICIAR",color=if(running) Color.White else Black,fontWeight=FontWeight.Bold) }
+                                Button(onClick={ if(!running){ if(ContextCompat.checkSelfPermission(ctx,Manifest.permission.ACCESS_FINE_LOCATION)!=PackageManager.PERMISSION_GRANTED && ContextCompat.checkSelfPermission(ctx,Manifest.permission.ACCESS_COARSE_LOCATION)!=PackageManager.PERMISSION_GRANTED) ask() else {running=true;start()} } else { running=false;stop(); if(distance>0.001){ val sdf=SimpleDateFormat("dd/MM/yyyy HH:mm",Locale.getDefault()); trips=trips+Trip(sdf.format(Date()),mode,distance,avgKmh,maxSpeed,seconds); saveTrips(ctx,trips) } } },modifier=Modifier.weight(1f),colors=ButtonDefaults.buttonColors(containerColor=if(running) Color(0xFF57232B) else Green)){ Icon(if(running) Icons.Filled.Stop else Icons.Filled.PlayArrow,null); Spacer(Modifier.width(5.dp)); Text(if(running) "FINALIZAR" else "INICIAR",color=if(running) Color.White else Black,fontWeight=FontWeight.Bold) }
                                 OutlinedButton(onClick={hud=!hud},modifier=Modifier.weight(1f)){ Icon(Icons.Filled.Navigation,null); Spacer(Modifier.width(5.dp)); Text(if(hud) "HUD ON" else "MODO HUD") }
                             }
                             if(hud){ Spacer(Modifier.height(8.dp)); Text("HUD: usa un soporte estable; no manipules la pantalla mientras conduces.",color=Gold,fontSize=10.sp,textAlign=TextAlign.Center) }
                         }
                     }
-                    Spacer(Modifier.height(10.dp)); Text("Duración  ${seconds/3600}h ${(seconds/60)%60}m ${seconds%60}s  •  Precisión según señal GPS",color=Muted,fontSize=10.sp,modifier=Modifier.fillMaxWidth(),textAlign=TextAlign.Center)
+                    Spacer(Modifier.height(10.dp)); Row(Modifier.fillMaxWidth().padding(vertical=8.dp),horizontalArrangement=Arrangement.Center,verticalAlignment=Alignment.CenterVertically){
+                        Icon(Icons.Filled.Timer,null,tint=Gold,modifier=Modifier.size(14.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text("TIEMPO DE VIAJE  %02d:%02d:%02d".format(seconds/3600,(seconds/60)%60,seconds%60),color=Muted,fontSize=10.sp,letterSpacing=1.sp)
+                    }
                 }
                 "Recorridos" -> {
                     Text("HISTORIAL DE VIAJES",color=Gold,fontWeight=FontWeight.Bold,fontSize=13.sp,letterSpacing=1.sp); Spacer(Modifier.height(10.dp))
@@ -166,3 +174,63 @@ class MainActivity : ComponentActivity() {
 @Composable fun RouteCanvas(points:List<Pair<Float,Float>>,modifier:Modifier=Modifier){ Canvas(modifier){ drawLine(Color(0xFF263936),Offset(size.width*.08f,size.height*.5f),Offset(size.width*.92f,size.height*.5f),strokeWidth=1f); drawLine(Color(0xFF263936),Offset(size.width*.5f,size.height*.08f),Offset(size.width*.5f,size.height*.92f),strokeWidth=1f); if(points.size>1){ val xs=points.map{it.first}; val ys=points.map{it.second}; val minX=xs.minOrNull()!!; val maxX=xs.maxOrNull()!!; val minY=ys.minOrNull()!!; val maxY=ys.maxOrNull()!!; val dx=(maxX-minX).coerceAtLeast(.0001f); val dy=(maxY-minY).coerceAtLeast(.0001f); val p=Path(); points.forEachIndexed{i,v-> val x=size.width*.12f+(v.first-minX)/dx*size.width*.76f; val y=size.height*.12f+(v.second-minY)/dy*size.height*.76f; if(i==0)p.moveTo(x,y) else p.lineTo(x,y) }; drawPath(p,Green,style=Stroke(width=4f,cap=StrokeCap.Round)); val v=points.last(); drawCircle(Gold,7f,Offset(size.width*.12f+(v.first-minX)/dx*size.width*.76f,size.height*.12f+(v.second-minY)/dy*size.height*.76f)) } else { drawCircle(Green,4f,Offset(size.width/2,size.height/2)) } } }
 private fun loadTrips(c:Context):List<Trip> = try { Gson().fromJson(c.getSharedPreferences("speedmaster",0).getString("trips","[]"),object:TypeToken<List<Trip>>(){}.type) ?: emptyList() } catch(_:Exception){ emptyList() }
 private fun saveTrips(c:Context,t:List<Trip>){ c.getSharedPreferences("speedmaster",0).edit().putString("trips",Gson().toJson(t)).apply() }
+
+
+@Composable
+fun MetricCard(label:String,value:String,unit:String,icon:androidx.compose.ui.graphics.vector.ImageVector,accent:Color,modifier:Modifier=Modifier){
+    Column(modifier.background(Color(0xFF0B1113),RoundedCornerShape(15.dp)).border(1.dp,Color(0xFF1D2B2D),RoundedCornerShape(15.dp)).padding(horizontal=10.dp,vertical=12.dp),horizontalAlignment=Alignment.Start){
+        Row(verticalAlignment=Alignment.CenterVertically){
+            Icon(icon,null,tint=accent,modifier=Modifier.size(14.dp))
+            Spacer(Modifier.width(5.dp))
+            Text(label,color=Muted,fontSize=8.sp,letterSpacing=.7.sp,fontWeight=FontWeight.Bold)
+        }
+        Spacer(Modifier.height(8.dp))
+        Row(verticalAlignment=Alignment.Bottom){
+            Text(value,color=Color.White,fontSize=17.sp,fontWeight=FontWeight.Bold,maxLines=1)
+            Spacer(Modifier.width(3.dp))
+            Text(unit,color=accent,fontSize=9.sp,fontWeight=FontWeight.SemiBold)
+        }
+    }
+}
+
+@Composable
+fun SpeedGauge(speed:Double,unit:String,color:Color,modifier:Modifier=Modifier){
+    val animatedSpeed by androidx.compose.animation.core.animateFloatAsState(targetValue=speed.toFloat().coerceIn(0f,220f),animationSpec=tween(450),label="speed")
+    val animatedColor by androidx.compose.animation.animateColorAsState(targetValue=color,animationSpec=tween(350),label="gaugeColor")
+    Canvas(modifier){
+        val side=minOf(size.width,size.height)
+        val cx=size.width/2f
+        val cy=size.height/2f
+        val radius=side*.405f
+        val stroke=side*.035f
+        val start=135f
+        val sweep=270f
+        drawArc(Color(0xFF263234),start,sweep,false,
+            topLeft=Offset(cx-radius,cy-radius),size=androidx.compose.ui.geometry.Size(radius*2,radius*2),
+            style=Stroke(stroke,cap=StrokeCap.Round))
+        drawArc(animatedColor,start,sweep*(animatedSpeed/220f),false,
+            topLeft=Offset(cx-radius,cy-radius),size=androidx.compose.ui.geometry.Size(radius*2,radius*2),
+            style=Stroke(stroke*1.7f,cap=StrokeCap.Round))
+        drawArc(animatedColor.copy(alpha=.18f),start,sweep*(animatedSpeed/220f),false,
+            topLeft=Offset(cx-radius,cy-radius),size=androidx.compose.ui.geometry.Size(radius*2,radius*2),
+            style=Stroke(stroke*3.4f,cap=StrokeCap.Round))
+        for(i in 0..44){
+            val a=Math.toRadians((start+i*(sweep/44f)).toDouble())
+            val major=i%4==0
+            val r1=radius+if(major) 1f else 4f
+            val r2=radius+if(major) -side*.055f else -side*.025f
+            val p1=Offset(cx+kotlin.math.cos(a).toFloat()*r1,cy+kotlin.math.sin(a).toFloat()*r1)
+            val p2=Offset(cx+kotlin.math.cos(a).toFloat()*r2,cy+kotlin.math.sin(a).toFloat()*r2)
+            drawLine(if(major) Color(0xFFB6C6C3) else Color(0xFF52615F),p1,p2,if(major) 2.2f else 1f)
+        }
+        val angle=Math.toRadians((start+sweep*(animatedSpeed/220f)).toDouble())
+        val tip=Offset(cx+kotlin.math.cos(angle).toFloat()*(radius*.78f),cy+kotlin.math.sin(angle).toFloat()*(radius*.78f))
+        drawLine(animatedColor,Offset(cx,cy),tip,strokeWidth=side*.012f,cap=StrokeCap.Round)
+        drawCircle(animatedColor.copy(alpha=.20f),side*.045f,Offset(cx,cy))
+        drawCircle(animatedColor,side*.025f,Offset(cx,cy))
+    }
+    Column(modifier, horizontalAlignment=Alignment.CenterHorizontally, verticalArrangement=Arrangement.Center){
+        Text(speed.toInt().toString(),fontSize=65.sp,fontWeight=FontWeight.Light,color=Color.White,letterSpacing=(-3).sp)
+        Text(unit,color=animatedColor,fontSize=15.sp,fontWeight=FontWeight.Bold,letterSpacing=2.sp)
+    }
+}
