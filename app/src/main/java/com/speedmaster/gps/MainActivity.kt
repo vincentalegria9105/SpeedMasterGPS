@@ -132,36 +132,24 @@ class MainActivity : ComponentActivity() {
             Spacer(Modifier.height(14.dp))
             when(tab) {
                 "Medidor" -> {
-                    Row(horizontalArrangement=Arrangement.spacedBy(8.dp),modifier=Modifier.fillMaxWidth()){ listOf("Carro","Bicicleta","Caminar").forEach { m -> Box(Modifier.weight(1f).background(if(mode==m) Color(0xFF1B2B27) else Panel,RoundedCornerShape(10.dp)).clickable{mode=m}.padding(10.dp),contentAlignment=Alignment.Center){ Text(m,color=if(mode==m) Green else Muted,fontSize=12.sp) } } }
-                    Spacer(Modifier.height(14.dp))
-                    Box(Modifier.fillMaxWidth().weight(1f).border(2.dp,color.copy(alpha=if(speed>=130) 0.95f else 0.55f),RoundedCornerShape(26.dp)).shadow(14.dp,RoundedCornerShape(26.dp),ambientColor=color.copy(alpha=0.14f),spotColor=color.copy(alpha=0.14f)).background(Panel,RoundedCornerShape(26.dp)).padding(14.dp)) {
-                        Column(Modifier.fillMaxSize(),horizontalAlignment=Alignment.CenterHorizontally) {
-                            Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween){ Text(if(running) "GPS ACTIVO" else "LISTO PARA MEDIR",color=if(running) Green else Muted,fontSize=10.sp,letterSpacing=1.5.sp); Text(if(speed>=130) "⚠ ALERTA" else "● GPS",color=if(speed>=130) Color.Red else Muted,fontSize=10.sp) }
-                            Spacer(Modifier.height(10.dp))
-                            Row(verticalAlignment=Alignment.CenterVertically){ Text(if(unit=="km/h") "km/h" else "mph",color=Gold,fontSize=13.sp); Spacer(Modifier.width(7.dp)); Text("·",color=Muted); Spacer(Modifier.width(7.dp)); Text("%.1f %s".format(if(unit=="km/h") display*0.621371 else display/0.621371,if(unit=="km/h") "mph" else "km/h"),color=Muted,fontSize=12.sp) }
-                            SpeedGauge(speed=display, unit=unit, color=edge, modifier=Modifier.fillMaxWidth().height(220.dp))
-                            Text("VELOCIDAD ACTUAL",fontSize=10.sp,color=Muted,letterSpacing=2.sp)
-                            Spacer(Modifier.height(12.dp))
-                            Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)){
-                                MetricCard("MÁXIMA","%.1f".format(mainMax),unit,Icons.Filled.TrendingUp,edge,Modifier.weight(1f))
-                                MetricCard("PROMEDIO","%.1f".format(mainAvg),unit,Icons.Filled.ShowChart,Green,Modifier.weight(1f))
-                                MetricCard("DISTANCIA","%.2f".format(distance),"km",Icons.Filled.Route,Gold,Modifier.weight(1f))
+                    PremiumDashboard(
+                        mode=mode, onMode={mode=it}, running=running, speed=display,
+                        unit=unit, maxSpeed=mainMax, average=mainAvg, distance=distance,
+                        seconds=seconds, edge=edge, hud=hud, onHud={hud=!hud},
+                        onStart={
+                            if(!running){
+                                if(ContextCompat.checkSelfPermission(ctx,Manifest.permission.ACCESS_FINE_LOCATION)!=PackageManager.PERMISSION_GRANTED && ContextCompat.checkSelfPermission(ctx,Manifest.permission.ACCESS_COARSE_LOCATION)!=PackageManager.PERMISSION_GRANTED) ask()
+                                else { running=true; start() }
+                            } else {
+                                running=false; stop()
+                                if(distance>0.001){
+                                    val sdf=SimpleDateFormat("dd/MM/yyyy HH:mm",Locale.getDefault())
+                                    trips=trips+Trip(sdf.format(Date()),mode,distance,avgKmh,maxSpeed,seconds)
+                                    saveTrips(ctx,trips)
+                                }
                             }
-                            Spacer(Modifier.height(16.dp))
-                            RouteCanvas(points,Modifier.fillMaxWidth().weight(1f).background(Color(0xFF0A1112),RoundedCornerShape(14.dp)))
-                            Spacer(Modifier.height(12.dp))
-                            Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(10.dp)){
-                                Button(onClick={ if(!running){ if(ContextCompat.checkSelfPermission(ctx,Manifest.permission.ACCESS_FINE_LOCATION)!=PackageManager.PERMISSION_GRANTED && ContextCompat.checkSelfPermission(ctx,Manifest.permission.ACCESS_COARSE_LOCATION)!=PackageManager.PERMISSION_GRANTED) ask() else {running=true;start()} } else { running=false;stop(); if(distance>0.001){ val sdf=SimpleDateFormat("dd/MM/yyyy HH:mm",Locale.getDefault()); trips=trips+Trip(sdf.format(Date()),mode,distance,avgKmh,maxSpeed,seconds); saveTrips(ctx,trips) } } },modifier=Modifier.weight(1f),colors=ButtonDefaults.buttonColors(containerColor=if(running) Color(0xFF57232B) else Green)){ Icon(if(running) Icons.Filled.Stop else Icons.Filled.PlayArrow,null); Spacer(Modifier.width(5.dp)); Text(if(running) "FINALIZAR" else "INICIAR",color=if(running) Color.White else Black,fontWeight=FontWeight.Bold) }
-                                OutlinedButton(onClick={hud=!hud},modifier=Modifier.weight(1f)){ Icon(Icons.Filled.Navigation,null); Spacer(Modifier.width(5.dp)); Text(if(hud) "HUD ON" else "MODO HUD") }
-                            }
-                            if(hud){ Spacer(Modifier.height(8.dp)); Text("HUD: usa un soporte estable; no manipules la pantalla mientras conduces.",color=Gold,fontSize=10.sp,textAlign=TextAlign.Center) }
                         }
-                    }
-                    Spacer(Modifier.height(10.dp)); Row(Modifier.fillMaxWidth().padding(vertical=8.dp),horizontalArrangement=Arrangement.Center,verticalAlignment=Alignment.CenterVertically){
-                        Icon(Icons.Filled.Timer,null,tint=Gold,modifier=Modifier.size(14.dp))
-                        Spacer(Modifier.width(6.dp))
-                        Text("TIEMPO DE VIAJE  %02d:%02d:%02d".format(seconds/3600,(seconds/60)%60,seconds%60),color=Muted,fontSize=10.sp,letterSpacing=1.sp)
-                    }
+                    )
                 }
                 "Mapa" -> {
                     Text("MAPA EN TIEMPO REAL",color=Gold,fontWeight=FontWeight.Bold,fontSize=13.sp,letterSpacing=1.sp)
@@ -195,6 +183,74 @@ class MainActivity : ComponentActivity() {
         }
     }
 }
+
+@Composable
+fun PremiumDashboard(
+    mode:String,onMode:(String)->Unit,running:Boolean,speed:Double,unit:String,
+    maxSpeed:Double,average:Double,distance:Double,seconds:Long,edge:Color,
+    hud:Boolean,onHud:()->Unit,onStart:()->Unit
+){
+    val glow by androidx.compose.animation.animateColorAsState(edge,animationSpec=tween(420),label="edgeGlow")
+    Column(Modifier.fillMaxSize(),horizontalAlignment=Alignment.CenterHorizontally){
+        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically){
+            Column{
+                Text("LIVE PERFORMANCE",color=Gold,fontSize=9.sp,letterSpacing=2.4.sp,fontWeight=FontWeight.Bold)
+                Text(if(running) "Conducción en curso" else "Tu velocidad, en tiempo real",color=Color.White,fontSize=17.sp,fontWeight=FontWeight.SemiBold)
+            }
+            Box(Modifier.size(42.dp).border(1.dp,glow.copy(alpha=.7f),CircleShape).background(glow.copy(alpha=.10f),CircleShape),contentAlignment=Alignment.Center){
+                Icon(Icons.Filled.GpsFixed,null,tint=glow)
+            }
+        }
+        Spacer(Modifier.height(14.dp))
+        Row(Modifier.fillMaxWidth().background(Color(0xFF0D1416),RoundedCornerShape(18.dp)).padding(5.dp),horizontalArrangement=Arrangement.spacedBy(5.dp)){
+            listOf("Carro","Bicicleta","Caminar").forEach{ m ->
+                Box(Modifier.weight(1f).background(if(mode==m) Color(0xFF1A302A) else Color.Transparent,RoundedCornerShape(13.dp)).clickable{onMode(m)}.padding(vertical=11.dp),contentAlignment=Alignment.Center){
+                    Text(m,color=if(mode==m) Green else Muted,fontSize=12.sp,fontWeight=FontWeight.SemiBold)
+                }
+            }
+        }
+        Spacer(Modifier.height(8.dp))
+        Box(Modifier.fillMaxWidth().weight(1f).border(1.dp,glow.copy(alpha=.35f),RoundedCornerShape(30.dp)).shadow(22.dp,RoundedCornerShape(30.dp),ambientColor=glow.copy(alpha=.18f),spotColor=glow.copy(alpha=.12f)).background(Color(0xFF080E10),RoundedCornerShape(30.dp)).padding(horizontal=10.dp,vertical=10.dp)){
+            Column(Modifier.fillMaxSize(),horizontalAlignment=Alignment.CenterHorizontally){
+                Row(Modifier.fillMaxWidth().padding(horizontal=8.dp, vertical=5.dp),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically){
+                    Row(verticalAlignment=Alignment.CenterVertically){
+                        Box(Modifier.size(7.dp).background(if(running) glow else Muted,CircleShape))
+                        Spacer(Modifier.width(7.dp))
+                        Text(if(running) "GPS TRACKING" else "GPS STANDBY",color=if(running) glow else Muted,fontSize=9.sp,letterSpacing=1.6.sp,fontWeight=FontWeight.Bold)
+                    }
+                    Text(if(speed>=130) "SPEED ALERT" else "PRECISION GPS",color=if(speed>=130) Color(0xFFFF334F) else Muted,fontSize=9.sp,letterSpacing=1.sp)
+                }
+                Box(Modifier.fillMaxWidth().weight(1f),contentAlignment=Alignment.Center){
+                    SpeedGauge(speed=speed,unit=unit,color=glow,modifier=Modifier.fillMaxSize())
+                }
+                Text("VELOCIDAD ACTUAL",color=Muted,fontSize=9.sp,letterSpacing=2.8.sp,fontWeight=FontWeight.Bold)
+                Spacer(Modifier.height(13.dp))
+                Row(Modifier.fillMaxWidth().padding(horizontal=5.dp),horizontalArrangement=Arrangement.spacedBy(8.dp)){
+                    MetricCard("MÁXIMA","%.0f".format(maxSpeed),unit,Icons.Filled.TrendingUp,glow,Modifier.weight(1f))
+                    MetricCard("MEDIA","%.1f".format(average),unit,Icons.Filled.ShowChart,Green,Modifier.weight(1f))
+                    MetricCard("DISTANCIA","%.2f".format(distance),"km",Icons.Filled.Route,Gold,Modifier.weight(1f))
+                }
+                Spacer(Modifier.height(12.dp))
+                Row(Modifier.fillMaxWidth().padding(horizontal=5.dp),horizontalArrangement=Arrangement.spacedBy(8.dp),verticalAlignment=Alignment.CenterVertically){
+                    Column(Modifier.weight(1f)){
+                        Text("TIEMPO DE VIAJE",color=Muted,fontSize=8.sp,letterSpacing=1.3.sp)
+                        Text("%02d:%02d:%02d".format(seconds/3600,(seconds/60)%60,seconds%60),color=Color.White,fontSize=17.sp,fontWeight=FontWeight.SemiBold)
+                    }
+                    OutlinedButton(onClick=onHud,shape=RoundedCornerShape(13.dp),contentPadding=PaddingValues(horizontal=12.dp,vertical=9.dp)){
+                        Icon(Icons.Filled.Navigation,null,tint=Gold,modifier=Modifier.size(16.dp)); Spacer(Modifier.width(5.dp)); Text(if(hud) "HUD ON" else "HUD",color=Gold,fontSize=11.sp)
+                    }
+                }
+                Spacer(Modifier.height(12.dp))
+                Button(onClick=onStart,modifier=Modifier.fillMaxWidth().height(52.dp),shape=RoundedCornerShape(16.dp),colors=ButtonDefaults.buttonColors(containerColor=if(running) Color(0xFF7B2634) else Green)){
+                    Icon(if(running) Icons.Filled.Stop else Icons.Filled.PlayArrow,null,tint=if(running) Color.White else Black)
+                    Spacer(Modifier.width(8.dp))
+                    Text(if(running) "FINALIZAR RECORRIDO" else "INICIAR RECORRIDO",color=if(running) Color.White else Black,fontWeight=FontWeight.ExtraBold,letterSpacing=1.sp)
+                }
+            }
+        }
+    }
+}
+
 @Composable fun Metric(label:String,value:String){ Column(horizontalAlignment=Alignment.CenterHorizontally){ Text(value,color=Color.White,fontSize=16.sp,fontWeight=FontWeight.Bold); Text(label,color=Muted,fontSize=8.sp,letterSpacing=1.sp) } }
 @Composable fun RouteCanvas(points:List<Pair<Double,Double>>,modifier:Modifier=Modifier){ Canvas(modifier){ drawLine(Color(0xFF263936),Offset(size.width*.08f,size.height*.5f),Offset(size.width*.92f,size.height*.5f),strokeWidth=1f); drawLine(Color(0xFF263936),Offset(size.width*.5f,size.height*.08f),Offset(size.width*.5f,size.height*.92f),strokeWidth=1f); if(points.size>1){ val xs=points.map{it.first.toFloat()}; val ys=points.map{it.second.toFloat()}; val minX=xs.minOrNull()!!; val maxX=xs.maxOrNull()!!; val minY=ys.minOrNull()!!; val maxY=ys.maxOrNull()!!; val dx=(maxX-minX).coerceAtLeast(.0001f); val dy=(maxY-minY).coerceAtLeast(.0001f); val p=Path(); points.forEachIndexed{i,v-> val x=size.width*.12f+(v.first.toFloat()-minX)/dx*size.width*.76f; val y=size.height*.12f+(v.second.toFloat()-minY)/dy*size.height*.76f; if(i==0)p.moveTo(x,y) else p.lineTo(x,y) }; drawPath(p,Green,style=Stroke(width=4f,cap=StrokeCap.Round)); val v=points.last(); drawCircle(Gold,7f,Offset(size.width*.12f+(v.first.toFloat()-minX)/dx*size.width*.76f,size.height*.12f+(v.second.toFloat()-minY)/dy*size.height*.76f)) } else { drawCircle(Green,4f,Offset(size.width/2,size.height/2)) } } }
 private fun loadTrips(c:Context):List<Trip> = try { Gson().fromJson(c.getSharedPreferences("speedmaster",0).getString("trips","[]"),object:TypeToken<List<Trip>>(){}.type) ?: emptyList() } catch(_:Exception){ emptyList() }
