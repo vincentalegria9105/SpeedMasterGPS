@@ -55,7 +55,7 @@ data class Trip(val date:String,val mode:String,val distance:Double,val avg:Doub
 class MainActivity : ComponentActivity() {
     private lateinit var fused: FusedLocationProviderClient
     private var locationCb: LocationCallback? = null
-    private val permission = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { startGps() }
+    private val permission = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { grants -> if (grants.values.any { it }) startGps() }
     override fun onCreate(savedInstanceState:Bundle?) { super.onCreate(savedInstanceState); fused=LocationServices.getFusedLocationProviderClient(this); setContent { SpeedApp(this,::startGps,::stopGps,::askLocation) } }
     private fun askLocation() { permission.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION,Manifest.permission.ACCESS_COARSE_LOCATION)) }
     @Suppress("MissingPermission")
