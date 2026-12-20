@@ -171,7 +171,7 @@ class MainActivity : ComponentActivity() {
                             if(ContextCompat.checkSelfPermission(ctx,Manifest.permission.ACCESS_FINE_LOCATION)!=PackageManager.PERMISSION_GRANTED && ContextCompat.checkSelfPermission(ctx,Manifest.permission.ACCESS_COARSE_LOCATION)!=PackageManager.PERMISSION_GRANTED) ask()
                             else { seconds=0L; distance=0.0; maxSpeed=0.0; speed=0.0; points=emptyList(); lastLoc=null; lastTime=0L; running=true; start() }
                         } else {
-                            running=false; stop()
+                            running=false; stop(); speed=0.0
                             if(distance>0.001){
                                 val sdf=SimpleDateFormat("dd/MM/yyyy HH:mm",Locale.getDefault())
                                 trips=trips+Trip(sdf.format(Date()),mode,distance,avgKmh,maxSpeed,seconds,points.toList())
@@ -412,7 +412,7 @@ fun SpeedGauge(speed:Double,unit:String,color:Color,mode:String,clockStyle:Strin
     val animatedSpeed by androidx.compose.animation.core.animateFloatAsState(targetValue=speed.toFloat().coerceIn(0f,dialMax),animationSpec=tween(380),label="speed")
     val animatedColor by androidx.compose.animation.animateColorAsState(targetValue=color,animationSpec=tween(220),label="gaugeColor")
     Box(modifier,contentAlignment=Alignment.Center){
-        Canvas(Modifier.fillMaxSize()){
+        if(clockStyle!="Digital") Canvas(Modifier.fillMaxSize()){
             val side=minOf(size.width,size.height)*.96f
             val cx=size.width/2f; val cy=size.height/2f
             val radius=side*.405f; val stroke=side*.024f
@@ -451,9 +451,20 @@ fun SpeedGauge(speed:Double,unit:String,color:Color,mode:String,clockStyle:Strin
             }
         }
         Column(horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.Center){
-            Text(speed.toInt().toString(),fontSize=if(clockStyle=="Digital") 88.sp else 80.sp,fontWeight=FontWeight.Black,color=animatedColor,letterSpacing=(-4).sp,maxLines=1)
-            Text(unit,color=animatedColor,fontSize=16.sp,fontWeight=FontWeight.Black,letterSpacing=3.sp)
-            Spacer(Modifier.height(7.dp)); Text("0  —  ${dialMax.toInt()}",color=if(lightTheme) Color(0xFF53625F) else Color(0xFF82918E),fontSize=10.sp,fontWeight=FontWeight.Bold,letterSpacing=2.sp)
+            Text(
+                speed.toInt().toString(),
+                fontSize=if(clockStyle=="Digital") 104.sp else 80.sp,
+                fontWeight=FontWeight.Black,
+                color=animatedColor,
+                letterSpacing=if(clockStyle=="Digital") (-2).sp else (-4).sp,
+                fontFamily=if(clockStyle=="Digital") androidx.compose.ui.text.font.FontFamily.Monospace else androidx.compose.ui.text.font.FontFamily.Default,
+                maxLines=1
+            )
+            Text(unit,color=animatedColor,fontSize=if(clockStyle=="Digital") 20.sp else 16.sp,fontWeight=FontWeight.Black,letterSpacing=if(clockStyle=="Digital") 2.sp else 3.sp)
+            if(clockStyle!="Digital") {
+                Spacer(Modifier.height(7.dp))
+                Text("0  —  ${dialMax.toInt()}",color=if(lightTheme) Color(0xFF53625F) else Color(0xFF82918E),fontSize=10.sp,fontWeight=FontWeight.Bold,letterSpacing=2.sp)
+            }
         }
     }
 }
