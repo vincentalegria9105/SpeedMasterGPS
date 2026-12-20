@@ -381,7 +381,7 @@ fun SpeedGauge(speed:Double,unit:String,color:Color,mode:String,clockStyle:Strin
                 val p2=Offset(cx+kotlin.math.cos(a).toFloat()*(radius-if(major) side*.085f else side*.045f),cy+kotlin.math.sin(a).toFloat()*(radius-if(major) side*.085f else side*.045f))
                 drawLine(if(major) (if(lightTheme) Color(0xFF17211F) else Color(0xFFD6E2DF)) else (if(lightTheme) Color(0xFF75827F) else Color(0xFF52615F)),p1,p2,if(major) 2.7f else 1.2f)
             }
-            val labelPaint=android.graphics.Paint().apply{isAntiAlias=true;textAlign=android.graphics.Paint.Align.CENTER;textSize=side*.035f;typeface=android.graphics.Typeface.create(android.graphics.Typeface.DEFAULT,android.graphics.Typeface.BOLD);color=if(lightTheme) android.graphics.Color.rgb(24,35,32) else android.graphics.Color.rgb(205,218,214)}
+            val labelPaint=android.graphics.Paint().apply{isAntiAlias=true;textAlign=android.graphics.Paint.Align.CENTER;textSize=side*.035f;typeface=android.graphics.Typeface.create(android.graphics.Typeface.DEFAULT,android.graphics.Typeface.BOLD);setColor(if(lightTheme) android.graphics.Color.rgb(24,35,32) else android.graphics.Color.rgb(205,218,214))}
             val native=drawContext.canvas.nativeCanvas
             val labelStep=if(dialMaxKmh==220f) 20 else if(dialMaxKmh==100f) 10 else 5
             for(v in 0..(dialMax.toInt()/labelStep)){
