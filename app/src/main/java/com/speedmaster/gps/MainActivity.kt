@@ -96,6 +96,7 @@ class MainActivity : ComponentActivity() {
     var alert by remember { mutableIntStateOf(130) }
     var alertEnabled by remember { mutableStateOf(true) }
     var trips by remember { mutableStateOf(loadTrips(ctx)) }
+    var showClearTrips by remember { mutableStateOf(false) }
     var points by remember { mutableStateOf(listOf<Pair<Double,Double>>()) }
     var lastTime by remember { mutableLongStateOf(0L) }
     var lastLoc by remember { mutableStateOf<Location?>(null) }
@@ -161,8 +162,16 @@ class MainActivity : ComponentActivity() {
                         }
                     }
                     "Recorridos" -> Column(Modifier.fillMaxSize().padding(top=12.dp)){
-                        Text("TUS RECORRIDOS",color=Gold,fontWeight=FontWeight.Bold,fontSize=13.sp,letterSpacing=1.8.sp)
-                        Text("Historial guardado en este dispositivo",color=Muted,fontSize=11.sp)
+                        Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
+                            Column(Modifier.weight(1f)){
+                                Text("TUS RECORRIDOS",color=Gold,fontWeight=FontWeight.Black,fontSize=14.sp,letterSpacing=1.8.sp)
+                                Text("Historial guardado en este dispositivo",color=Color(0xFFB7C4C1),fontSize=11.sp,fontWeight=FontWeight.Medium)
+                            }
+                            if(trips.isNotEmpty()) OutlinedButton(onClick={showClearTrips=true},border=androidx.compose.foundation.BorderStroke(1.dp,Color(0xFF8B3440)),contentPadding=PaddingValues(horizontal=10.dp,vertical=6.dp)){
+                                Icon(Icons.Filled.Delete,null,tint=Color(0xFFFF6575),modifier=Modifier.size(15.dp)); Spacer(Modifier.width(4.dp)); Text("BORRAR",color=Color(0xFFFF8792),fontSize=9.sp,fontWeight=FontWeight.Black)
+                            }
+                        }
+                        if(showClearTrips) AlertDialog(onDismissRequest={showClearTrips=false},title={Text("Borrar recorridos",fontWeight=FontWeight.Bold)},text={Text("¿Quieres borrar todo el historial de distancias recorridas? Esta acción no se puede deshacer.")},confirmButton={TextButton(onClick={trips=emptyList();saveTrips(ctx,trips);showClearTrips=false}){Text("BORRAR TODO",color=Color(0xFFFF6575),fontWeight=FontWeight.Bold)}},dismissButton={TextButton(onClick={showClearTrips=false}){Text("CANCELAR")}})
                         Spacer(Modifier.height(12.dp))
                         if(trips.isEmpty()) Box(Modifier.fillMaxSize(),contentAlignment=Alignment.Center){ Column(horizontalAlignment=Alignment.CenterHorizontally){ Icon(Icons.Filled.Route,null,tint=Muted,modifier=Modifier.size(38.dp)); Spacer(Modifier.height(10.dp)); Text("Todavía no hay recorridos",color=Color.White,fontWeight=FontWeight.SemiBold); Text("Tus viajes aparecerán aquí al finalizarlos.",color=Muted,fontSize=11.sp) } }
                         else LazyColumn(verticalArrangement=Arrangement.spacedBy(10.dp)){ items(trips.reversed()){ t ->
@@ -317,12 +326,14 @@ fun SpeedGauge(speed:Double,unit:String,color:Color,modifier:Modifier=Modifier){
             val side=minOf(size.width,size.height)*.96f
             val cx=size.width/2f; val cy=size.height/2f
             val radius=side*.405f; val stroke=side*.024f
-            val start=135f; val sweep=270f
-            drawArc(Color(0xFF263638),start,sweep,false,Offset(cx-radius,cy-radius),androidx.compose.ui.geometry.Size(radius*2,radius*2),style=Stroke(stroke,cap=StrokeCap.Round))
-            drawArc(animatedColor.copy(alpha=.10f),start,sweep*(animatedSpeed/220f),false,Offset(cx-radius,cy-radius),androidx.compose.ui.geometry.Size(radius*2,radius*2),style=Stroke(stroke*5.2f,cap=StrokeCap.Round))
-            drawArc(animatedColor,start,sweep*(animatedSpeed/220f),false,Offset(cx-radius,cy-radius),androidx.compose.ui.geometry.Size(radius*2,radius*2),style=Stroke(stroke*1.7f,cap=StrokeCap.Round))
-            for(i in 0..60){
-                val a=Math.toRadians((start+i*(sweep/60f)).toDouble()); val major=i%5==0
+            val start=-90f; val sweep=360f
+            val ringSize=androidx.compose.ui.geometry.Size(radius*2,radius*2)
+            drawArc(Color(0xFF263638),start,sweep,false,Offset(cx-radius,cy-radius),ringSize,style=Stroke(stroke*1.35f,cap=StrokeCap.Round))
+            drawArc(animatedColor.copy(alpha=.18f),start,sweep,false,Offset(cx-radius,cy-radius),ringSize,style=Stroke(stroke*6.5f,cap=StrokeCap.Round))
+            drawArc(animatedColor.copy(alpha=.42f),start,sweep*(animatedSpeed/220f),false,Offset(cx-radius,cy-radius),ringSize,style=Stroke(stroke*3.0f,cap=StrokeCap.Round))
+            drawArc(animatedColor,start,sweep*(animatedSpeed/220f),false,Offset(cx-radius,cy-radius),ringSize,style=Stroke(stroke*1.7f,cap=StrokeCap.Round))
+            for(i in 0..72){
+                val a=Math.toRadians((start+i*(sweep/72f)).toDouble()); val major=i%6==0
                 val p1=Offset(cx+kotlin.math.cos(a).toFloat()*(radius-stroke*.8f),cy+kotlin.math.sin(a).toFloat()*(radius-stroke*.8f))
                 val p2=Offset(cx+kotlin.math.cos(a).toFloat()*(radius-if(major) side*.085f else side*.045f),cy+kotlin.math.sin(a).toFloat()*(radius-if(major) side*.085f else side*.045f))
                 drawLine(if(major) Color(0xFFD6E2DF) else Color(0xFF52615F),p1,p2,if(major) 2.5f else 1.1f)
@@ -334,10 +345,10 @@ fun SpeedGauge(speed:Double,unit:String,color:Color,modifier:Modifier=Modifier){
             drawCircle(Color(0xFF10191A),side*.052f,Offset(cx,cy)); drawCircle(animatedColor,side*.027f,Offset(cx,cy))
         }
         Column(horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.Center){
-            Text("VELOCIDAD ACTUAL",color=Color(0xFF71817E),fontSize=8.sp,fontWeight=FontWeight.Bold,letterSpacing=2.sp)
+            Text("VELOCIDAD ACTUAL",color=Color(0xFFB5C4C0),fontSize=9.sp,fontWeight=FontWeight.Black,letterSpacing=2.sp)
             Text(speed.toInt().toString(),fontSize=76.sp,fontWeight=FontWeight.Black,color=Color.White,letterSpacing=(-4).sp,maxLines=1)
-            Text(unit,color=animatedColor,fontSize=15.sp,fontWeight=FontWeight.Black,letterSpacing=3.sp)
-            Spacer(Modifier.height(7.dp)); Text("0  —  220",color=Color(0xFF52615F),fontSize=9.sp,letterSpacing=2.sp)
+            Text(unit,color=animatedColor,fontSize=16.sp,fontWeight=FontWeight.Black,letterSpacing=3.sp)
+            Spacer(Modifier.height(7.dp)); Text("0  —  220",color=Color(0xFF82918E),fontSize=10.sp,fontWeight=FontWeight.Bold,letterSpacing=2.sp)
         }
     }
 }
@@ -346,8 +357,9 @@ fun SpeedGauge(speed:Double,unit:String,color:Color,modifier:Modifier=Modifier){
 fun LiveRouteMap(points:List<Pair<Double,Double>>,modifier:Modifier=Modifier){
     val ctx=LocalContext.current
     val map=remember {
+        Configuration.getInstance().load(ctx,android.preference.PreferenceManager.getDefaultSharedPreferences(ctx))
         Configuration.getInstance().userAgentValue=ctx.packageName
-        MapView(ctx).apply { setTileSource(TileSourceFactory.MAPNIK); setMultiTouchControls(true); controller.setZoom(14.5) }
+        MapView(ctx).apply { setTileSource(TileSourceFactory.MAPNIK); setMultiTouchControls(true); setUseDataConnection(true); isTilesScaledToDpi=true; controller.setZoom(14.5) }
     }
     AndroidView(factory={map},modifier=modifier,update={view->
         view.overlays.clear()
@@ -362,5 +374,5 @@ fun LiveRouteMap(points:List<Pair<Double,Double>>,modifier:Modifier=Modifier){
         } else { view.controller.setZoom(3.0); view.controller.setCenter(GeoPoint(20.0,0.0)) }
         view.invalidate()
     })
-    DisposableEffect(map){ onDispose { map.onDetach() } }
+    DisposableEffect(map){ map.onResume(); onDispose { map.onPause(); map.onDetach() } }
 }
