@@ -49,6 +49,8 @@ import org.osmdroid.views.MapView
 import org.osmdroid.views.overlay.CopyrightOverlay
 import org.osmdroid.views.overlay.Marker
 import org.osmdroid.views.overlay.Polyline
+import org.osmdroid.views.overlay.MapEventsOverlay
+import org.osmdroid.events.MapEventsReceiver
 import androidx.core.content.ContextCompat
 import com.google.android.gms.location.*
 import com.google.gson.Gson
@@ -97,6 +99,12 @@ class MainActivity : ComponentActivity() {
     var alertEnabled by remember { mutableStateOf(true) }
     var trips by remember { mutableStateOf(loadTrips(ctx)) }
     var showClearTrips by remember { mutableStateOf(false) }
+    var deleteTripIndex by remember { mutableStateOf<Int?>(null) }
+    var clockStyle by remember { mutableStateOf(ctx.getSharedPreferences("speedmaster",0).getString("clockStyle","Sport") ?: "Sport") }
+    var lightTheme by remember { mutableStateOf(ctx.getSharedPreferences("speedmaster",0).getBoolean("lightTheme",false)) }
+    var currentPosition by remember { mutableStateOf<Pair<Double,Double>?>(null) }
+    var currentBearing by remember { mutableFloatStateOf(0f) }
+    var destination by remember { mutableStateOf<Pair<Double,Double>?>(null) }
     var points by remember { mutableStateOf(listOf<Pair<Double,Double>>()) }
     var lastTime by remember { mutableLongStateOf(0L) }
     var lastLoc by remember { mutableStateOf<Location?>(null) }
@@ -110,6 +118,8 @@ class MainActivity : ComponentActivity() {
                 maxSpeed=max(maxSpeed,speed)
                 if(lastLoc!=null && l.time!=lastTime) { val d=lastLoc!!.distanceTo(l).toDouble()/1000.0; if(d<0.15 && d>0.0002) distance+=d }
                 lastLoc=l; lastTime=l.time
+                currentPosition=Pair(l.latitude,l.longitude)
+                if(l.hasBearing()) currentBearing=l.bearing
                 points=(points+Pair(l.latitude,l.longitude)).takeLast(1500)
                 if(alertEnabled && speed>=alert) (ctx.getSystemService(Context.VIBRATOR_SERVICE) as? Vibrator)?.vibrate(VibrationEffect.createOneShot(180,VibrationEffect.DEFAULT_AMPLITUDE))
             }
@@ -120,14 +130,19 @@ class MainActivity : ComponentActivity() {
     val mainMax=if(unit=="km/h") maxSpeed else maxSpeed*0.621371
     val avgKmh=if(seconds>0) distance*3600.0/seconds else 0.0
     val mainAvg=if(unit=="km/h") avgKmh else avgKmh*0.621371
-    val edge=when { speed<8 -> Color(0xFFFFD43B); speed<21 -> Color(0xFFB56BFF); speed<51 -> Color(0xFF56D8FF); speed<81 -> Color(0xFF347BFF); speed<101 -> Color(0xFFFF963C); speed<130 -> Color(0xFFFF3C4F); else -> Color(0xFFFF172B) }
+    val dialMax=when(mode) { "Bicicleta" -> 100.0; "Caminar" -> 35.0; else -> 220.0 }
+    val dialSpeed=display.coerceIn(0.0,dialMax)
+    val colorStops=listOf(Color(0xFFFFD43B),Color(0xFFB56BFF),Color(0xFF56D8FF),Color(0xFF347BFF),Color(0xFFFF963C),Color(0xFFFF3C4F),Color(0xFFFF172B))
+    val edge=colorStops[((dialSpeed/dialMax*7.0).toInt()).coerceIn(0,6)]
+    val pageBg=if(lightTheme) Color(0xFFF0F3F2) else Color(0xFF030506)
+    val pageText=if(lightTheme) Color(0xFF10191A) else Color.White
     MaterialTheme(colorScheme=darkColorScheme(primary=Green,background=Black,surface=Panel)) {
-        Column(Modifier.fillMaxSize().background(Color(0xFF030506)).padding(horizontal=15.dp)) {
+        Column(Modifier.fillMaxSize().background(pageBg).padding(horizontal=15.dp)) {
             Row(Modifier.fillMaxWidth().padding(top=12.dp,bottom=10.dp),verticalAlignment=Alignment.CenterVertically) {
                 Box(Modifier.size(40.dp).background(Color(0xFF101A19),CircleShape).border(1.dp,Gold,CircleShape),contentAlignment=Alignment.Center){ Icon(Icons.Filled.Speed,null,tint=Gold,modifier=Modifier.size(23.dp)) }
                 Spacer(Modifier.width(10.dp))
                 Column(Modifier.weight(1f)){
-                    Text("SPEEDMASTER",color=Color.White,fontWeight=FontWeight.Black,letterSpacing=2.8.sp,fontSize=20.sp)
+                    Text("SPEEDMASTER",color=pageText,fontWeight=FontWeight.Black,letterSpacing=2.8.sp,fontSize=20.sp)
                     Text("GPS  •  PERFORMANCE",color=Gold,fontSize=9.sp,letterSpacing=2.1.sp,fontWeight=FontWeight.Bold)
                 }
                 Column(horizontalAlignment=Alignment.End){
@@ -137,7 +152,7 @@ class MainActivity : ComponentActivity() {
             }
             Box(Modifier.weight(1f).fillMaxWidth()) {
                 when(tab) {
-                    "Medidor" -> PremiumDashboard(mode, { mode=it }, running, display, unit, mainMax, mainAvg, distance, seconds, edge, hud, {hud=!hud}) {
+                    "Medidor" -> PremiumDashboard(mode, { mode=it }, running, dialSpeed, unit, mainMax.coerceAtMost(dialMax), mainAvg, distance, seconds, edge, hud, {hud=!hud}, clockStyle, lightTheme) {
                         if(!running){
                             if(ContextCompat.checkSelfPermission(ctx,Manifest.permission.ACCESS_FINE_LOCATION)!=PackageManager.PERMISSION_GRANTED && ContextCompat.checkSelfPermission(ctx,Manifest.permission.ACCESS_COARSE_LOCATION)!=PackageManager.PERMISSION_GRANTED) ask()
                             else { running=true; start() }
@@ -155,7 +170,7 @@ class MainActivity : ComponentActivity() {
                             Column { Text("MAPA EN DIRECTO",color=Gold,fontWeight=FontWeight.Bold,fontSize=12.sp,letterSpacing=1.7.sp); Text(if(points.isEmpty()) "Esperando señal GPS" else points.size.toString()+" puntos de ruta",color=Muted,fontSize=10.sp) }
                             Icon(Icons.Filled.MyLocation,null,tint=Green)
                         }
-                        Box(Modifier.weight(1f).fillMaxWidth().border(1.dp,Color(0xFF24413B),RoundedCornerShape(22.dp)).background(Panel,RoundedCornerShape(22.dp)).padding(3.dp)){ LiveRouteMap(points,Modifier.fillMaxSize()) }
+                        Box(Modifier.weight(1f).fillMaxWidth().border(1.dp,Color(0xFF24413B),RoundedCornerShape(22.dp)).background(Panel,RoundedCornerShape(22.dp)).padding(3.dp)){ LiveRouteMap(points,currentPosition,currentBearing,destination,{destination=it},Modifier.fillMaxSize()) }
                         Row(Modifier.fillMaxWidth().padding(top=10.dp),horizontalArrangement=Arrangement.spacedBy(8.dp)){
                             MetricCard("DISTANCIA","%.2f".format(distance),"km",Icons.Filled.Route,Gold,Modifier.weight(1f))
                             MetricCard("MÁXIMA","%.1f".format(maxSpeed),"km/h",Icons.Filled.TrendingUp,edge,Modifier.weight(1f))
@@ -171,10 +186,11 @@ class MainActivity : ComponentActivity() {
                                 Icon(Icons.Filled.Delete,null,tint=Color(0xFFFF6575),modifier=Modifier.size(15.dp)); Spacer(Modifier.width(4.dp)); Text("BORRAR",color=Color(0xFFFF8792),fontSize=9.sp,fontWeight=FontWeight.Black)
                             }
                         }
-                        if(showClearTrips) AlertDialog(onDismissRequest={showClearTrips=false},title={Text("Borrar recorridos",fontWeight=FontWeight.Bold)},text={Text("¿Quieres borrar todo el historial de distancias recorridas? Esta acción no se puede deshacer.")},confirmButton={TextButton(onClick={trips=emptyList();saveTrips(ctx,trips);showClearTrips=false}){Text("BORRAR TODO",color=Color(0xFFFF6575),fontWeight=FontWeight.Bold)}},dismissButton={TextButton(onClick={showClearTrips=false}){Text("CANCELAR")}})
+                        if(deleteTripIndex!=null) AlertDialog(onDismissRequest={deleteTripIndex=null},title={Text("Borrar recorrido",fontWeight=FontWeight.Bold)},text={Text("¿Quieres borrar solamente este recorrido?")},confirmButton={TextButton(onClick={deleteTripIndex?.let { idx -> if(idx in trips.indices) trips=trips.toMutableList().also{it.removeAt(idx)} };saveTrips(ctx,trips);deleteTripIndex=null}){Text("BORRAR",color=Color(0xFFFF6575),fontWeight=FontWeight.Bold)}},dismissButton={TextButton(onClick={deleteTripIndex=null){Text("CANCELAR")}})
                         Spacer(Modifier.height(12.dp))
                         if(trips.isEmpty()) Box(Modifier.fillMaxSize(),contentAlignment=Alignment.Center){ Column(horizontalAlignment=Alignment.CenterHorizontally){ Icon(Icons.Filled.Route,null,tint=Muted,modifier=Modifier.size(38.dp)); Spacer(Modifier.height(10.dp)); Text("Todavía no hay recorridos",color=Color.White,fontWeight=FontWeight.SemiBold); Text("Tus viajes aparecerán aquí al finalizarlos.",color=Muted,fontSize=11.sp) } }
-                        else LazyColumn(verticalArrangement=Arrangement.spacedBy(10.dp)){ items(trips.reversed()){ t ->
+                        else LazyColumn(verticalArrangement=Arrangement.spacedBy(10.dp)){ items(trips.indices.reversed()){ idx ->
+                            val t=trips[idx]
                             Row(Modifier.fillMaxWidth().background(Color(0xFF0B1214),RoundedCornerShape(17.dp)).border(1.dp,Color(0xFF1B292B),RoundedCornerShape(17.dp)).padding(15.dp),verticalAlignment=Alignment.CenterVertically){
                                 Box(Modifier.size(40.dp).background(Color(0xFF132720),CircleShape),contentAlignment=Alignment.Center){ Icon(Icons.Filled.Route,null,tint=Green) }
                                 Spacer(Modifier.width(12.dp))
@@ -183,7 +199,7 @@ class MainActivity : ComponentActivity() {
                                     Text(t.date,color=Muted,fontSize=10.sp)
                                     Text("Media %.1f km/h  ·  Máxima %.1f km/h".format(t.avg,t.max),color=Muted,fontSize=10.sp)
                                 }
-                                Column(horizontalAlignment=Alignment.End){ Text("%.2f".format(t.distance),color=Green,fontWeight=FontWeight.Bold,fontSize=18.sp); Text("km",color=Muted,fontSize=10.sp) }
+                                Column(horizontalAlignment=Alignment.End){ Text("%.2f".format(t.distance),color=Green,fontWeight=FontWeight.Bold,fontSize=18.sp); Text("km",color=Muted,fontSize=10.sp); IconButton(onClick={deleteTripIndex=idx},modifier=Modifier.size(32.dp)){Icon(Icons.Filled.Delete,null,tint=Color(0xFFFF6575),modifier=Modifier.size(17.dp))} }
                             }
                         } }
                     }
