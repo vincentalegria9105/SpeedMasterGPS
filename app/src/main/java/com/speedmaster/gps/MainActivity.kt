@@ -167,7 +167,7 @@ class MainActivity : ComponentActivity() {
                     "Medidor" -> PremiumDashboard(mode, { mode=it }, running, dialSpeed, unit, mainMax.coerceAtMost(dialMax), mainAvg, distance, seconds, edge, hud, {hud=!hud}, clockStyle, lightTheme) {
                         if(!running){
                             if(ContextCompat.checkSelfPermission(ctx,Manifest.permission.ACCESS_FINE_LOCATION)!=PackageManager.PERMISSION_GRANTED && ContextCompat.checkSelfPermission(ctx,Manifest.permission.ACCESS_COARSE_LOCATION)!=PackageManager.PERMISSION_GRANTED) ask()
-                            else { running=true; start() }
+                            else { seconds=0L; distance=0.0; maxSpeed=0.0; speed=0.0; points=emptyList(); lastLoc=null; lastTime=0L; running=true; start() }
                         } else {
                             running=false; stop()
                             if(distance>0.001){
@@ -285,8 +285,8 @@ fun PremiumDashboard(
     Column(Modifier.fillMaxSize().background(if(lightTheme) Color(0xFFF0F3F2) else Color.Black).padding(horizontal=12.dp),horizontalAlignment=Alignment.CenterHorizontally){
         Row(Modifier.fillMaxWidth().padding(top=2.dp,bottom=5.dp),verticalAlignment=Alignment.CenterVertically){
             Column(Modifier.weight(1f)){
-                Text("VELOCÍMETRO",color=if(lightTheme) Color(0xFF10191A) else Color.White,fontSize=18.sp,fontWeight=FontWeight.Black,letterSpacing=1.5.sp)
-                Text(if(running) "MEDICIÓN EN TIEMPO REAL" else "LISTO PARA SALIR",color=if(lightTheme) Color(0xFF53625F) else Muted,fontSize=11.sp,fontWeight=FontWeight.Bold,letterSpacing=1.sp)
+                Text("VELOCÍMETRO",color=if(lightTheme) Color(0xFF10191A) else Color.White,fontSize=20.sp,fontWeight=FontWeight.Black,letterSpacing=1.5.sp)
+                Text(if(running) "MEDICIÓN EN TIEMPO REAL" else "LISTO PARA SALIR",color=if(lightTheme) Color(0xFF53625F) else Muted,fontSize=12.sp,fontWeight=FontWeight.Bold,letterSpacing=1.sp)
             }
             Row(Modifier.background(if(lightTheme) Color(0xFFE1E8E5) else Color(0xFF050707),RoundedCornerShape(14.dp)).padding(3.dp)){
                 listOf("Carro","Bicicleta","Caminar").forEach { m ->
@@ -305,8 +305,8 @@ fun PremiumDashboard(
             }
             Column(Modifier.fillMaxSize(),horizontalAlignment=Alignment.CenterHorizontally){
                 Row(Modifier.fillMaxWidth().padding(start=8.dp,end=8.dp,top=5.dp),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically){
-                    Text(if(running) "● SEÑAL GPS ACTIVA" else "○ GPS EN ESPERA",color=if(running) glow else Muted,fontSize=10.sp,fontWeight=FontWeight.Black,letterSpacing=.8.sp)
-                    Text(if(speed>=130) "¡VELOCIDAD ALTA!" else "GPS SPEED",color=if(speed>=130) Color(0xFFFF263D) else Muted,fontSize=10.sp,fontWeight=FontWeight.Black,letterSpacing=1.sp)
+                    Text(if(running) "● SEÑAL GPS ACTIVA" else "○ GPS EN ESPERA",color=if(running) glow else Muted,fontSize=11.sp,fontWeight=FontWeight.Black,letterSpacing=.8.sp)
+                    Text(if(speed>=130) "¡VELOCIDAD ALTA!" else "GPS SPEED",color=if(speed>=130) Color(0xFFFF263D) else Muted,fontSize=11.sp,fontWeight=FontWeight.Black,letterSpacing=1.sp)
                 }
                 Box(Modifier.weight(1f).fillMaxWidth(),contentAlignment=Alignment.Center){ SpeedGauge(speed,unit,glow,mode,clockStyle,lightTheme,Modifier.fillMaxSize()) }
                 Row(Modifier.fillMaxWidth().padding(horizontal=2.dp,vertical=5.dp),horizontalArrangement=Arrangement.spacedBy(8.dp)){
@@ -318,8 +318,8 @@ fun PremiumDashboard(
         }
         Row(Modifier.fillMaxWidth().padding(top=8.dp,bottom=8.dp),verticalAlignment=Alignment.CenterVertically){
             Column(Modifier.weight(1f)){
-                Text("TIEMPO DE VIAJE",color=Muted,fontSize=9.sp,letterSpacing=1.1.sp,fontWeight=FontWeight.Black)
-                Text("%02d:%02d:%02d".format(seconds/3600,(seconds/60)%60,seconds%60),color=if(lightTheme) Color(0xFF10191A) else Color.White,fontSize=21.sp,fontWeight=FontWeight.Black)
+                Text("TIEMPO DE VIAJE",color=Muted,fontSize=10.sp,letterSpacing=1.1.sp,fontWeight=FontWeight.Black)
+                Text("%02d:%02d:%02d".format(seconds/3600,(seconds/60)%60,seconds%60),color=if(lightTheme) Color(0xFF10191A) else Color.White,fontSize=23.sp,fontWeight=FontWeight.Black)
             }
             OutlinedButton(onClick=onHud,shape=RoundedCornerShape(13.dp),contentPadding=PaddingValues(horizontal=12.dp,vertical=10.dp),border=androidx.compose.foundation.BorderStroke(1.dp,if(hud) Color(0xFF6AAEFF) else Color(0xFF354A56))){
                 Icon(Icons.Filled.Navigation,null,tint=Color(0xFF78B6FF),modifier=Modifier.size(15.dp)); Spacer(Modifier.width(4.dp)); Text(if(hud) "HUD ACTIVO" else "HUD",color=Color(0xFF8DBBFF),fontSize=9.sp,fontWeight=FontWeight.Bold)
@@ -335,9 +335,9 @@ fun PremiumDashboard(
 @Composable
 fun StatPillar(label:String,value:String,unit:String,icon:androidx.compose.ui.graphics.vector.ImageVector,accent:Color,modifier:Modifier=Modifier){
     Column(modifier.background(Color(0xFF050808),RoundedCornerShape(15.dp)).border(1.dp,Color(0xFF121B19),RoundedCornerShape(15.dp)).padding(horizontal=9.dp,vertical=10.dp)){
-        Row(verticalAlignment=Alignment.CenterVertically){ Icon(icon,null,tint=accent,modifier=Modifier.size(12.dp)); Spacer(Modifier.width(4.dp)); Text(label,color=Muted,fontSize=9.sp,fontWeight=FontWeight.Black,letterSpacing=.6.sp) }
+        Row(verticalAlignment=Alignment.CenterVertically){ Icon(icon,null,tint=accent,modifier=Modifier.size(12.dp)); Spacer(Modifier.width(4.dp)); Text(label,color=Muted,fontSize=10.sp,fontWeight=FontWeight.Black,letterSpacing=.6.sp) }
         Spacer(Modifier.height(7.dp))
-        Row(verticalAlignment=Alignment.Bottom){ Text(value,color=Color.White,fontSize=19.sp,fontWeight=FontWeight.Black,maxLines=1); Spacer(Modifier.width(3.dp)); Text(unit,color=accent,fontSize=10.sp,fontWeight=FontWeight.Black) }
+        Row(verticalAlignment=Alignment.Bottom){ Text(value,color=Color.White,fontSize=21.sp,fontWeight=FontWeight.Black,maxLines=1); Spacer(Modifier.width(3.dp)); Text(unit,color=accent,fontSize=11.sp,fontWeight=FontWeight.Black) }
     }
 }
 
@@ -414,7 +414,7 @@ fun SpeedGauge(speed:Double,unit:String,color:Color,mode:String,clockStyle:Strin
                 val p2=Offset(cx+kotlin.math.cos(a).toFloat()*(radius-if(major) side*.085f else side*.045f),cy+kotlin.math.sin(a).toFloat()*(radius-if(major) side*.085f else side*.045f))
                 drawLine(if(major) (if(lightTheme) Color(0xFF17211F) else Color(0xFFD6E2DF)) else (if(lightTheme) Color(0xFF75827F) else Color(0xFF52615F)),p1,p2,if(major) 2.7f else 1.2f)
             }
-            val labelPaint=android.graphics.Paint().apply{isAntiAlias=true;textAlign=android.graphics.Paint.Align.CENTER;textSize=side*.035f;typeface=android.graphics.Typeface.create(android.graphics.Typeface.DEFAULT,android.graphics.Typeface.BOLD);setColor(if(lightTheme) android.graphics.Color.rgb(24,35,32) else android.graphics.Color.rgb(205,218,214))}
+            val labelPaint=android.graphics.Paint().apply{isAntiAlias=true;textAlign=android.graphics.Paint.Align.CENTER;textSize=side*.045f;typeface=android.graphics.Typeface.create(android.graphics.Typeface.DEFAULT,android.graphics.Typeface.BOLD);setColor(if(lightTheme) android.graphics.Color.rgb(24,35,32) else android.graphics.Color.rgb(205,218,214))}
             val native=drawContext.canvas.nativeCanvas
             val labelStep=if(dialMaxKmh==220f) (if(unit=="km/h") 20 else 10) else if(dialMaxKmh==100f) (if(unit=="km/h") 10 else 5) else (if(unit=="km/h") 5 else 2)
             val labelRadius=radius-side*.065f
@@ -432,8 +432,7 @@ fun SpeedGauge(speed:Double,unit:String,color:Color,mode:String,clockStyle:Strin
             drawCircle(if(lightTheme) Color(0xFFE2E9E6) else Color(0xFF10191A),side*.052f,Offset(cx,cy)); drawCircle(animatedColor,side*.027f,Offset(cx,cy))
         }
         Column(horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.Center){
-            Text("VELOCIDAD ACTUAL",color=if(lightTheme) Color(0xFF53625F) else Color(0xFFB5C4C0),fontSize=10.sp,fontWeight=FontWeight.Black,letterSpacing=2.sp)
-            Text(speed.toInt().toString(),fontSize=76.sp,fontWeight=FontWeight.Black,color=animatedColor,letterSpacing=(-4).sp,maxLines=1)
+            Text(speed.toInt().toString(),fontSize=80.sp,fontWeight=FontWeight.Black,color=animatedColor,letterSpacing=(-4).sp,maxLines=1)
             Text(unit,color=animatedColor,fontSize=16.sp,fontWeight=FontWeight.Black,letterSpacing=3.sp)
             Spacer(Modifier.height(7.dp)); Text("0  —  ${dialMax.toInt()}",color=if(lightTheme) Color(0xFF53625F) else Color(0xFF82918E),fontSize=10.sp,fontWeight=FontWeight.Bold,letterSpacing=2.sp)
         }
