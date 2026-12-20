@@ -115,6 +115,7 @@ class MainActivity : ComponentActivity() {
     var points by remember { mutableStateOf(listOf<Pair<Double,Double>>()) }
     var lastTime by remember { mutableLongStateOf(0L) }
     var lastLoc by remember { mutableStateOf<Location?>(null) }
+    var recentFixes by remember { mutableStateOf(listOf<Location>()) }
     var stops by remember { mutableStateOf(listOf<StopPoint>()) }
     var stoppedSeconds by remember { mutableLongStateOf(0L) }
     var activeStopIndex by remember { mutableIntStateOf(-1) }
@@ -138,16 +139,21 @@ class MainActivity : ComponentActivity() {
                     val rawKmh=if(l.hasSpeed() && l.speed.isFinite()) l.speed.toDouble()*3.6 else 0.0
                     val deltaMeters=if(lastLoc!=null && elapsedSeconds>0.0) lastLoc!!.distanceTo(l).toDouble() else 0.0
                     val derivedKmh=if(elapsedSeconds>0.0) deltaMeters/elapsedSeconds*3.6 else 0.0
-                    // GPS jitter can report false speed while the phone is stationary.
-                    // Trust GPS speed only when its accuracy is good; otherwise require real displacement.
-                    val speedAccuracyOk=Build.VERSION.SDK_INT<26 || !l.hasSpeedAccuracy() || l.speedAccuracyMetersPerSecond<=1.5f
-                    val displacementShowsMotion=lastLoc!=null && deltaMeters>=2.0 && derivedKmh>=2.0
-                    val stationaryFix=lastLoc!=null && deltaMeters<2.0 && (!speedAccuracyOk || rawKmh<3.0 || derivedKmh<2.0)
+                    // Use a short GPS window to reject random coordinate drift while stationary.
+                    // A single noisy fix must not make the speedometer jump.
+                    recentFixes=(recentFixes.filter { l.time-it.time<=7000L }+Location(l)).takeLast(8)
+                    val windowStart=recentFixes.firstOrNull()
+                    val windowSeconds=if(windowStart!=null && l.time>windowStart.time) (l.time-windowStart.time)/1000.0 else 0.0
+                    val windowMeters=if(windowStart!=null && windowSeconds>=3.0) windowStart.distanceTo(l).toDouble() else 0.0
+                    val windowKmh=if(windowSeconds>=3.0) windowMeters/windowSeconds*3.6 else 0.0
+                    val speedAccuracyOk=Build.VERSION.SDK_INT<26 || !l.hasSpeedAccuracy() || l.speedAccuracyMetersPerSecond<=1.0f
+                    val enoughWindowMotion=windowSeconds>=3.0 && windowMeters>=3.0
+                    val stationaryWindow=windowSeconds>=3.0 && windowMeters<3.0
                     val measured=when {
-                        stationaryFix -> 0.0
-                        mode=="Caminar" && (!l.hasSpeed() || rawKmh<2.0) && derivedKmh in 2.0..25.0 -> derivedKmh
-                        rawKmh>=2.0 && speedAccuracyOk && (displacementShowsMotion || rawKmh>=8.0 && deltaMeters>=1.0) -> rawKmh
-                        displacementShowsMotion && derivedKmh<=260.0 -> derivedKmh
+                        stationaryWindow -> 0.0
+                        enoughWindowMotion && windowKmh in 1.0..260.0 -> windowKmh
+                        speedAccuracyOk && rawKmh>=2.5 && deltaMeters>=1.0 -> rawKmh
+                        mode=="Caminar" && enoughWindowMotion && windowKmh in 1.0..25.0 -> windowKmh
                         else -> 0.0
                     }
                     if(measured.isFinite() && measured in 0.0..260.0) {
@@ -217,7 +223,7 @@ class MainActivity : ComponentActivity() {
                     "Medidor" -> PremiumDashboard(mode, { mode=it }, running, dialSpeed, unit, mainMax.coerceAtMost(dialMax), mainAvg, distance, seconds, edge, hud, {hud=!hud}, clockStyle, lightTheme) {
                         if(!running){
                             if(ContextCompat.checkSelfPermission(ctx,Manifest.permission.ACCESS_FINE_LOCATION)!=PackageManager.PERMISSION_GRANTED && ContextCompat.checkSelfPermission(ctx,Manifest.permission.ACCESS_COARSE_LOCATION)!=PackageManager.PERMISSION_GRANTED) ask()
-                            else { seconds=0L; distance=0.0; maxSpeed=0.0; speed=0.0; points=emptyList(); stops=emptyList(); stoppedSeconds=0L; activeStopIndex=-1; lastLoc=null; lastTime=0L; running=true; start() }
+                            else { seconds=0L; distance=0.0; maxSpeed=0.0; speed=0.0; points=emptyList(); stops=emptyList(); stoppedSeconds=0L; activeStopIndex=-1; lastLoc=null; lastTime=0L; recentFixes=emptyList(); running=true; start() }
                         } else {
                             running=false; stop(); speed=0.0
                             if(distance>0.001){
