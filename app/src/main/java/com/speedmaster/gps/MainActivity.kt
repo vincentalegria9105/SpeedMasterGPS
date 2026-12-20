@@ -208,7 +208,17 @@ class MainActivity : ComponentActivity() {
                         Text("Configura tu experiencia de conducción",color=Muted,fontSize=11.sp)
                         Spacer(Modifier.height(14.dp))
                         Column(Modifier.fillMaxWidth().background(Color(0xFF0B1214),RoundedCornerShape(18.dp)).border(1.dp,Color(0xFF1B292B),RoundedCornerShape(18.dp)).padding(16.dp)){
-                            Text("UNIDAD DE VELOCIDAD",color=Muted,fontSize=9.sp,letterSpacing=1.4.sp,fontWeight=FontWeight.Bold)
+                            Text("TEMA DE PANTALLA",color=Muted,fontSize=10.sp,letterSpacing=1.4.sp,fontWeight=FontWeight.Black)
+                        Row(Modifier.fillMaxWidth().padding(top=8.dp),horizontalArrangement=Arrangement.spacedBy(8.dp)){
+                            listOf(false,true).forEach { light -> Box(Modifier.weight(1f).background(if(lightTheme==light) Color(0xFF123328) else Color(0xFF11191B),RoundedCornerShape(12.dp)).border(1.dp,if(lightTheme==light) Green else Color(0xFF263234),RoundedCornerShape(12.dp)).clickable{lightTheme=light;ctx.getSharedPreferences("speedmaster",0).edit().putBoolean("lightTheme",light).apply()}.padding(12.dp),contentAlignment=Alignment.Center){ Text(if(light) "CLARO" else "OSCURO AMOLED",color=if(lightTheme==light) Green else Color.White,fontWeight=FontWeight.Bold,fontSize=10.sp) } }
+                        }
+                        HorizontalDivider(color=Color(0xFF263234),modifier=Modifier.padding(vertical=12.dp))
+                        Text("DISEÑO DEL RELOJ",color=Muted,fontSize=10.sp,letterSpacing=1.4.sp,fontWeight=FontWeight.Black)
+                        Row(Modifier.fillMaxWidth().padding(top=8.dp),horizontalArrangement=Arrangement.spacedBy(6.dp)){
+                            listOf("Sport","Clásico","Minimal").forEach { style -> Box(Modifier.weight(1f).background(if(clockStyle==style) Color(0xFF123328) else Color(0xFF11191B),RoundedCornerShape(10.dp)).border(1.dp,if(clockStyle==style) Green else Color(0xFF263234),RoundedCornerShape(10.dp)).clickable{clockStyle=style;ctx.getSharedPreferences("speedmaster",0).edit().putString("clockStyle",style).apply()}.padding(vertical=11.dp),contentAlignment=Alignment.Center){Text(style,color=if(clockStyle==style) Green else Color.White,fontWeight=FontWeight.Bold,fontSize=10.sp)} }
+                        }
+                        Spacer(Modifier.height(14.dp))
+                        Text("UNIDAD DE VELOCIDAD",color=Muted,fontSize=10.sp,letterSpacing=1.4.sp,fontWeight=FontWeight.Black)
                             Spacer(Modifier.height(9.dp))
                             Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
                                 listOf("km/h","mph").forEach { u -> Box(Modifier.weight(1f).background(if(unit==u) Color(0xFF123328) else Color(0xFF11191B),RoundedCornerShape(12.dp)).border(1.dp,if(unit==u) Green else Color(0xFF263234),RoundedCornerShape(12.dp)).clickable{unit=u}.padding(14.dp),contentAlignment=Alignment.Center){ Text(u,color=if(unit==u) Green else Color.White,fontWeight=FontWeight.Bold) } }
@@ -248,14 +258,14 @@ class MainActivity : ComponentActivity() {
 fun PremiumDashboard(
     mode:String,onMode:(String)->Unit,running:Boolean,speed:Double,unit:String,
     maxSpeed:Double,average:Double,distance:Double,seconds:Long,edge:Color,
-    hud:Boolean,onHud:()->Unit,onStart:()->Unit
+    hud:Boolean,onHud:()->Unit,clockStyle:String,lightTheme:Boolean,onStart:()->Unit
 ){
     val glow by androidx.compose.animation.animateColorAsState(edge,animationSpec=tween(220),label="dynamicGaugeColor")
     Column(Modifier.fillMaxSize().padding(horizontal=12.dp),horizontalAlignment=Alignment.CenterHorizontally){
         Row(Modifier.fillMaxWidth().padding(top=3.dp,bottom=8.dp),verticalAlignment=Alignment.CenterVertically){
             Column(Modifier.weight(1f)){
-                Text("VELOCÍMETRO",color=Color.White,fontSize=12.sp,fontWeight=FontWeight.Black,letterSpacing=2.sp)
-                Text(if(running) "MEDICIÓN EN TIEMPO REAL" else "LISTO PARA SALIR",color=Muted,fontSize=8.sp,letterSpacing=1.2.sp)
+                Text("VELOCÍMETRO",color=if(lightTheme) Color(0xFF10191A) else Color.White,fontSize=14.sp,fontWeight=FontWeight.Black,letterSpacing=2.sp)
+                Text(if(running) "MEDICIÓN EN TIEMPO REAL" else "LISTO PARA SALIR",color=if(lightTheme) Color(0xFF53625F) else Muted,fontSize=10.sp,fontWeight=FontWeight.Bold,letterSpacing=1.2.sp)
             }
             Row(Modifier.background(Color(0xFF10191A),RoundedCornerShape(14.dp)).padding(3.dp)){
                 listOf("Carro","Bicicleta","Caminar").forEach { m ->
@@ -277,7 +287,7 @@ fun PremiumDashboard(
                     Text(if(running) "● SEÑAL GPS ACTIVA" else "○ GPS EN ESPERA",color=if(running) glow else Muted,fontSize=8.sp,fontWeight=FontWeight.Bold,letterSpacing=.8.sp)
                     Text(if(speed>=130) "¡VELOCIDAD ALTA!" else "GPS SPEED",color=if(speed>=130) Color(0xFFFF263D) else Muted,fontSize=8.sp,fontWeight=FontWeight.Bold,letterSpacing=1.sp)
                 }
-                Box(Modifier.weight(1f).fillMaxWidth(),contentAlignment=Alignment.Center){ SpeedGauge(speed,unit,glow,Modifier.fillMaxSize()) }
+                Box(Modifier.weight(1f).fillMaxWidth(),contentAlignment=Alignment.Center){ SpeedGauge(speed,unit,glow,mode,clockStyle,lightTheme,Modifier.fillMaxSize()) }
                 Row(Modifier.fillMaxWidth().padding(horizontal=2.dp,vertical=5.dp),horizontalArrangement=Arrangement.spacedBy(8.dp)){
                     StatPillar("MEDIA","%.1f".format(average),unit,Icons.Filled.ShowChart,Color(0xFF56D8FF),Modifier.weight(1f))
                     StatPillar("MÁXIMA","%.0f".format(maxSpeed),unit,Icons.Filled.TrendingUp,Gold,Modifier.weight(1f))
@@ -334,37 +344,50 @@ fun MetricCard(label:String,value:String,unit:String,icon:androidx.compose.ui.gr
 }
 
 @Composable
-fun SpeedGauge(speed:Double,unit:String,color:Color,modifier:Modifier=Modifier){
-    val animatedSpeed by androidx.compose.animation.core.animateFloatAsState(targetValue=speed.toFloat().coerceIn(0f,220f),animationSpec=tween(380),label="speed")
+fun SpeedGauge(speed:Double,unit:String,color:Color,mode:String,clockStyle:String,lightTheme:Boolean,modifier:Modifier=Modifier){
+    val dialMax=when(mode) { "Bicicleta" -> 100f; "Caminar" -> 35f; else -> 220f }
+    val animatedSpeed by androidx.compose.animation.core.animateFloatAsState(targetValue=speed.toFloat().coerceIn(0f,dialMax),animationSpec=tween(380),label="speed")
     val animatedColor by androidx.compose.animation.animateColorAsState(targetValue=color,animationSpec=tween(220),label="gaugeColor")
     Box(modifier,contentAlignment=Alignment.Center){
         Canvas(Modifier.fillMaxSize()){
             val side=minOf(size.width,size.height)*.96f
             val cx=size.width/2f; val cy=size.height/2f
             val radius=side*.405f; val stroke=side*.024f
-            val start=-90f; val sweep=360f
+            val start=135f; val sweep=270f
+            val progress=(animatedSpeed/dialMax).coerceIn(0f,1f)
             val ringSize=androidx.compose.ui.geometry.Size(radius*2,radius*2)
-            drawArc(Color(0xFF263638),start,sweep,false,Offset(cx-radius,cy-radius),ringSize,style=Stroke(stroke*1.35f,cap=StrokeCap.Round))
-            drawArc(animatedColor.copy(alpha=.18f),start,sweep,false,Offset(cx-radius,cy-radius),ringSize,style=Stroke(stroke*6.5f,cap=StrokeCap.Round))
-            drawArc(animatedColor.copy(alpha=.42f),start,sweep*(animatedSpeed/220f),false,Offset(cx-radius,cy-radius),ringSize,style=Stroke(stroke*3.0f,cap=StrokeCap.Round))
-            drawArc(animatedColor,start,sweep*(animatedSpeed/220f),false,Offset(cx-radius,cy-radius),ringSize,style=Stroke(stroke*1.7f,cap=StrokeCap.Round))
-            for(i in 0..72){
-                val a=Math.toRadians((start+i*(sweep/72f)).toDouble()); val major=i%6==0
+            val base=if(lightTheme) Color(0xFF8C9A96) else Color(0xFF263638)
+            drawArc(base,start,sweep,false,Offset(cx-radius,cy-radius),ringSize,style=Stroke(stroke*1.35f,cap=StrokeCap.Round))
+            drawArc(animatedColor.copy(alpha=.16f),start,sweep,false,Offset(cx-radius,cy-radius),ringSize,style=Stroke(stroke*6.5f,cap=StrokeCap.Round))
+            drawArc(animatedColor.copy(alpha=.48f),start,sweep*progress,false,Offset(cx-radius,cy-radius),ringSize,style=Stroke(stroke*3.0f,cap=StrokeCap.Round))
+            drawArc(animatedColor,start,sweep*progress,false,Offset(cx-radius,cy-radius),ringSize,style=Stroke(stroke*1.8f,cap=StrokeCap.Round))
+            for(i in 0..60){
+                val a=Math.toRadians((start+i*(sweep/60f)).toDouble()); val major=i%5==0
                 val p1=Offset(cx+kotlin.math.cos(a).toFloat()*(radius-stroke*.8f),cy+kotlin.math.sin(a).toFloat()*(radius-stroke*.8f))
                 val p2=Offset(cx+kotlin.math.cos(a).toFloat()*(radius-if(major) side*.085f else side*.045f),cy+kotlin.math.sin(a).toFloat()*(radius-if(major) side*.085f else side*.045f))
-                drawLine(if(major) Color(0xFFD6E2DF) else Color(0xFF52615F),p1,p2,if(major) 2.5f else 1.1f)
+                drawLine(if(major) (if(lightTheme) Color(0xFF17211F) else Color(0xFFD6E2DF)) else (if(lightTheme) Color(0xFF75827F) else Color(0xFF52615F)),p1,p2,if(major) 2.7f else 1.2f)
             }
-            val angle=Math.toRadians((start+sweep*(animatedSpeed/220f)).toDouble())
+            val labelPaint=android.graphics.Paint().apply{isAntiAlias=true;textAlign=android.graphics.Paint.Align.CENTER;textSize=side*.035f;typeface=android.graphics.Typeface.create(android.graphics.Typeface.DEFAULT,android.graphics.Typeface.BOLD);color=if(lightTheme) android.graphics.Color.rgb(24,35,32) else android.graphics.Color.rgb(205,218,214)}
+            val native=drawContext.canvas.nativeCanvas
+            val labelStep=if(dialMax==220f) 20 else if(dialMax==100f) 10 else 5
+            for(v in 0..(dialMax.toInt()/labelStep)){
+                val value=v*labelStep
+                val la=Math.toRadians((start+sweep*(value/dialMax)).toDouble())
+                val tx=cx+kotlin.math.cos(la).toFloat()*(radius-side*.145f)
+                val ty=cy+kotlin.math.sin(la).toFloat()*(radius-side*.145f)+labelPaint.textSize*.35f
+                native.drawText(value.toString(),tx,ty,labelPaint)
+            }
+            val angle=Math.toRadians((start+sweep*progress).toDouble())
             val tip=Offset(cx+kotlin.math.cos(angle).toFloat()*(radius*.76f),cy+kotlin.math.sin(angle).toFloat()*(radius*.76f))
             drawLine(animatedColor.copy(alpha=.20f),Offset(cx,cy),tip,strokeWidth=side*.045f,cap=StrokeCap.Round)
             drawLine(animatedColor,Offset(cx,cy),tip,strokeWidth=side*.012f,cap=StrokeCap.Round)
             drawCircle(Color(0xFF10191A),side*.052f,Offset(cx,cy)); drawCircle(animatedColor,side*.027f,Offset(cx,cy))
         }
         Column(horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.Center){
-            Text("VELOCIDAD ACTUAL",color=Color(0xFFB5C4C0),fontSize=9.sp,fontWeight=FontWeight.Black,letterSpacing=2.sp)
-            Text(speed.toInt().toString(),fontSize=76.sp,fontWeight=FontWeight.Black,color=Color.White,letterSpacing=(-4).sp,maxLines=1)
+            Text("VELOCIDAD ACTUAL",color=if(lightTheme) Color(0xFF53625F) else Color(0xFFB5C4C0),fontSize=10.sp,fontWeight=FontWeight.Black,letterSpacing=2.sp)
+            Text(speed.toInt().toString(),fontSize=76.sp,fontWeight=FontWeight.Black,color=animatedColor,letterSpacing=(-4).sp,maxLines=1)
             Text(unit,color=animatedColor,fontSize=16.sp,fontWeight=FontWeight.Black,letterSpacing=3.sp)
-            Spacer(Modifier.height(7.dp)); Text("0  —  220",color=Color(0xFF82918E),fontSize=10.sp,fontWeight=FontWeight.Bold,letterSpacing=2.sp)
+            Spacer(Modifier.height(7.dp)); Text("0  —  ${dialMax.toInt()}",color=if(lightTheme) Color(0xFF53625F) else Color(0xFF82918E),fontSize=10.sp,fontWeight=FontWeight.Bold,letterSpacing=2.sp)
         }
     }
 }
