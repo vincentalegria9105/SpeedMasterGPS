@@ -108,6 +108,15 @@ class MainActivity : ComponentActivity() {
     var points by remember { mutableStateOf(listOf<Pair<Double,Double>>()) }
     var lastTime by remember { mutableLongStateOf(0L) }
     var lastLoc by remember { mutableStateOf<Location?>(null) }
+    LaunchedEffect(tab) { while(tab=="Mapa") {
+        latestLocation?.let { l ->
+            if(l.hasAccuracy() && l.accuracy<60) {
+                currentPosition=Pair(l.latitude,l.longitude)
+                if(l.hasBearing()) currentBearing=l.bearing
+            }
+        }
+        kotlinx.coroutines.delay(1000)
+    } }
     LaunchedEffect(running) { while(running) {
         kotlinx.coroutines.delay(1000)
         val l=latestLocation
@@ -130,7 +139,8 @@ class MainActivity : ComponentActivity() {
     val mainMax=if(unit=="km/h") maxSpeed else maxSpeed*0.621371
     val avgKmh=if(seconds>0) distance*3600.0/seconds else 0.0
     val mainAvg=if(unit=="km/h") avgKmh else avgKmh*0.621371
-    val dialMax=when(mode) { "Bicicleta" -> 100.0; "Caminar" -> 35.0; else -> 220.0 }
+    val dialMaxKmh=when(mode) { "Bicicleta" -> 100.0; "Caminar" -> 35.0; else -> 220.0 }
+    val dialMax=if(unit=="km/h") dialMaxKmh else dialMaxKmh*0.621371
     val dialSpeed=display.coerceIn(0.0,dialMax)
     val colorStops=listOf(Color(0xFFFFD43B),Color(0xFFB56BFF),Color(0xFF56D8FF),Color(0xFF347BFF),Color(0xFFFF963C),Color(0xFFFF3C4F),Color(0xFFFF172B))
     val edge=colorStops[((dialSpeed/dialMax*7.0).toInt()).coerceIn(0,6)]
@@ -301,8 +311,8 @@ fun PremiumDashboard(
         }
         Row(Modifier.fillMaxWidth().padding(top=8.dp,bottom=8.dp),verticalAlignment=Alignment.CenterVertically){
             Column(Modifier.weight(1f)){
-                Text("TIEMPO DE VIAJE",color=Muted,fontSize=8.sp,letterSpacing=1.1.sp,fontWeight=FontWeight.Bold)
-                Text("%02d:%02d:%02d".format(seconds/3600,(seconds/60)%60,seconds%60),color=Color.White,fontSize=19.sp,fontWeight=FontWeight.Black)
+                Text("TIEMPO DE VIAJE",color=Muted,fontSize=9.sp,letterSpacing=1.1.sp,fontWeight=FontWeight.Black)
+                Text("%02d:%02d:%02d".format(seconds/3600,(seconds/60)%60,seconds%60),color=if(lightTheme) Color(0xFF10191A) else Color.White,fontSize=21.sp,fontWeight=FontWeight.Black)
             }
             OutlinedButton(onClick=onHud,shape=RoundedCornerShape(13.dp),contentPadding=PaddingValues(horizontal=12.dp,vertical=10.dp),border=androidx.compose.foundation.BorderStroke(1.dp,if(hud) Color(0xFF6AAEFF) else Color(0xFF354A56))){
                 Icon(Icons.Filled.Navigation,null,tint=Color(0xFF78B6FF),modifier=Modifier.size(15.dp)); Spacer(Modifier.width(4.dp)); Text(if(hud) "HUD ACTIVO" else "HUD",color=Color(0xFF8DBBFF),fontSize=9.sp,fontWeight=FontWeight.Bold)
@@ -349,7 +359,8 @@ fun MetricCard(label:String,value:String,unit:String,icon:androidx.compose.ui.gr
 
 @Composable
 fun SpeedGauge(speed:Double,unit:String,color:Color,mode:String,clockStyle:String,lightTheme:Boolean,modifier:Modifier=Modifier){
-    val dialMax=when(mode) { "Bicicleta" -> 100f; "Caminar" -> 35f; else -> 220f }
+    val dialMaxKmh=when(mode) { "Bicicleta" -> 100f; "Caminar" -> 35f; else -> 220f }
+    val dialMax=if(unit=="km/h") dialMaxKmh else dialMaxKmh*0.621371f
     val animatedSpeed by androidx.compose.animation.core.animateFloatAsState(targetValue=speed.toFloat().coerceIn(0f,dialMax),animationSpec=tween(380),label="speed")
     val animatedColor by androidx.compose.animation.animateColorAsState(targetValue=color,animationSpec=tween(220),label="gaugeColor")
     Box(modifier,contentAlignment=Alignment.Center){
@@ -365,15 +376,16 @@ fun SpeedGauge(speed:Double,unit:String,color:Color,mode:String,clockStyle:Strin
             drawArc(animatedColor.copy(alpha=.16f),start,sweep,false,Offset(cx-radius,cy-radius),ringSize,style=Stroke(stroke*6.5f,cap=StrokeCap.Round))
             drawArc(animatedColor.copy(alpha=.48f),start,sweep*progress,false,Offset(cx-radius,cy-radius),ringSize,style=Stroke(stroke*3.0f,cap=StrokeCap.Round))
             drawArc(animatedColor,start,sweep*progress,false,Offset(cx-radius,cy-radius),ringSize,style=Stroke(stroke*1.8f,cap=StrokeCap.Round))
-            for(i in 0..60){
-                val a=Math.toRadians((start+i*(sweep/60f)).toDouble()); val major=i%5==0
+            val tickCount=if(clockStyle=="Clásico") 72 else if(clockStyle=="Minimal") 36 else 60
+            for(i in 0..tickCount){
+                val a=Math.toRadians((start+i*(sweep/tickCount)).toDouble()); val major=i%(tickCount/12)==0
                 val p1=Offset(cx+kotlin.math.cos(a).toFloat()*(radius-stroke*.8f),cy+kotlin.math.sin(a).toFloat()*(radius-stroke*.8f))
                 val p2=Offset(cx+kotlin.math.cos(a).toFloat()*(radius-if(major) side*.085f else side*.045f),cy+kotlin.math.sin(a).toFloat()*(radius-if(major) side*.085f else side*.045f))
                 drawLine(if(major) (if(lightTheme) Color(0xFF17211F) else Color(0xFFD6E2DF)) else (if(lightTheme) Color(0xFF75827F) else Color(0xFF52615F)),p1,p2,if(major) 2.7f else 1.2f)
             }
             val labelPaint=android.graphics.Paint().apply{isAntiAlias=true;textAlign=android.graphics.Paint.Align.CENTER;textSize=side*.035f;typeface=android.graphics.Typeface.create(android.graphics.Typeface.DEFAULT,android.graphics.Typeface.BOLD);color=if(lightTheme) android.graphics.Color.rgb(24,35,32) else android.graphics.Color.rgb(205,218,214)}
             val native=drawContext.canvas.nativeCanvas
-            val labelStep=if(dialMax==220f) 20 else if(dialMax==100f) 10 else 5
+            val labelStep=if(dialMaxKmh==220f) 20 else if(dialMaxKmh==100f) 10 else 5
             for(v in 0..(dialMax.toInt()/labelStep)){
                 val value=v*labelStep
                 val la=Math.toRadians((start+sweep*(value/dialMax)).toDouble())
@@ -385,7 +397,7 @@ fun SpeedGauge(speed:Double,unit:String,color:Color,mode:String,clockStyle:Strin
             val tip=Offset(cx+kotlin.math.cos(angle).toFloat()*(radius*.76f),cy+kotlin.math.sin(angle).toFloat()*(radius*.76f))
             drawLine(animatedColor.copy(alpha=.20f),Offset(cx,cy),tip,strokeWidth=side*.045f,cap=StrokeCap.Round)
             drawLine(animatedColor,Offset(cx,cy),tip,strokeWidth=side*.012f,cap=StrokeCap.Round)
-            drawCircle(Color(0xFF10191A),side*.052f,Offset(cx,cy)); drawCircle(animatedColor,side*.027f,Offset(cx,cy))
+            drawCircle(if(lightTheme) Color(0xFFE2E9E6) else Color(0xFF10191A),side*.052f,Offset(cx,cy)); drawCircle(animatedColor,side*.027f,Offset(cx,cy))
         }
         Column(horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.Center){
             Text("VELOCIDAD ACTUAL",color=if(lightTheme) Color(0xFF53625F) else Color(0xFFB5C4C0),fontSize=10.sp,fontWeight=FontWeight.Black,letterSpacing=2.sp)
