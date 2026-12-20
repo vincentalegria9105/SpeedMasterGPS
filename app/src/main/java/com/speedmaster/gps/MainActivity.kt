@@ -248,7 +248,7 @@ fun PremiumDashboard(
                 drawCircle(Color(0xFF152323),radius=r,center=Offset(size.width/2,size.height/2),style=Stroke(width=1.2f))
             }
             Column(Modifier.fillMaxSize(),horizontalAlignment=Alignment.CenterHorizontally){
-                Row(Modifier.fillMaxWidth().padding(horizontal=8.dp,top=5.dp),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically){
+                Row(Modifier.fillMaxWidth().padding(start=8.dp,end=8.dp,top=5.dp),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically){
                     Text(if(running) "● SEÑAL GPS ACTIVA" else "○ GPS EN ESPERA",color=if(running) glow else Muted,fontSize=8.sp,fontWeight=FontWeight.Bold,letterSpacing=.8.sp)
                     Text(if(speed>=130) "¡VELOCIDAD ALTA!" else "GPS SPEED",color=if(speed>=130) Color(0xFFFF263D) else Muted,fontSize=8.sp,fontWeight=FontWeight.Bold,letterSpacing=1.sp)
                 }
