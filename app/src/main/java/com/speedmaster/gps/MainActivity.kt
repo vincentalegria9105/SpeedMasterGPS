@@ -32,6 +32,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -98,7 +99,6 @@ class MainActivity : ComponentActivity() {
     var alert by remember { mutableIntStateOf(130) }
     var alertEnabled by remember { mutableStateOf(true) }
     var trips by remember { mutableStateOf(loadTrips(ctx)) }
-    var showClearTrips by remember { mutableStateOf(false) }
     var deleteTripIndex by remember { mutableStateOf<Int?>(null) }
     var clockStyle by remember { mutableStateOf(ctx.getSharedPreferences("speedmaster",0).getString("clockStyle","Sport") ?: "Sport") }
     var lightTheme by remember { mutableStateOf(ctx.getSharedPreferences("speedmaster",0).getBoolean("lightTheme",false)) }
@@ -196,11 +196,9 @@ class MainActivity : ComponentActivity() {
                                 Text("TUS RECORRIDOS",color=Gold,fontWeight=FontWeight.Black,fontSize=14.sp,letterSpacing=1.8.sp)
                                 Text("Historial guardado en este dispositivo",color=Color(0xFFB7C4C1),fontSize=11.sp,fontWeight=FontWeight.Medium)
                             }
-                            if(trips.isNotEmpty()) OutlinedButton(onClick={showClearTrips=true},border=androidx.compose.foundation.BorderStroke(1.dp,Color(0xFF8B3440)),contentPadding=PaddingValues(horizontal=10.dp,vertical=6.dp)){
-                                Icon(Icons.Filled.Delete,null,tint=Color(0xFFFF6575),modifier=Modifier.size(15.dp)); Spacer(Modifier.width(4.dp)); Text("BORRAR",color=Color(0xFFFF8792),fontSize=9.sp,fontWeight=FontWeight.Black)
-                            }
+
                         }
-                        if(deleteTripIndex!=null) AlertDialog(onDismissRequest={deleteTripIndex=null},title={Text("Borrar recorrido",fontWeight=FontWeight.Bold)},text={Text("¿Quieres borrar solamente este recorrido?")},confirmButton={TextButton(onClick={deleteTripIndex?.let { idx -> if(idx in trips.indices) trips=trips.toMutableList().also{it.removeAt(idx)} };saveTrips(ctx,trips);deleteTripIndex=null}){Text("BORRAR",color=Color(0xFFFF6575),fontWeight=FontWeight.Bold)}},dismissButton={TextButton(onClick={deleteTripIndex=null){Text("CANCELAR")}})
+                        if(deleteTripIndex!=null) AlertDialog(onDismissRequest={deleteTripIndex=null},title={Text("Borrar recorrido",fontWeight=FontWeight.Bold)},text={Text("¿Quieres borrar solamente este recorrido?")},confirmButton={TextButton(onClick={deleteTripIndex?.let { idx -> if(idx in trips.indices) trips=trips.toMutableList().also{it.removeAt(idx)} };saveTrips(ctx,trips);deleteTripIndex=null}){Text("BORRAR",color=Color(0xFFFF6575),fontWeight=FontWeight.Bold)}},dismissButton={TextButton(onClick={deleteTripIndex=null}){Text("CANCELAR")}})
                         Spacer(Modifier.height(12.dp))
                         if(trips.isEmpty()) Box(Modifier.fillMaxSize(),contentAlignment=Alignment.Center){ Column(horizontalAlignment=Alignment.CenterHorizontally){ Icon(Icons.Filled.Route,null,tint=Muted,modifier=Modifier.size(38.dp)); Spacer(Modifier.height(10.dp)); Text("Todavía no hay recorridos",color=Color.White,fontWeight=FontWeight.SemiBold); Text("Tus viajes aparecerán aquí al finalizarlos.",color=Muted,fontSize=11.sp) } }
                         else LazyColumn(verticalArrangement=Arrangement.spacedBy(10.dp)){ items(trips.indices.reversed()){ idx ->
