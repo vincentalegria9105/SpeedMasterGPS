@@ -80,7 +80,10 @@ data class StopPoint(val latitude:Double,val longitude:Double,val durationSecond
 data class Trip(val date:String,val mode:String,val distance:Double,val avg:Double,val max:Double,val seconds:Long,val route:List<Pair<Double,Double>>?=null,val stops:List<StopPoint> = emptyList())
 
 class MainActivity : ComponentActivity() {
-    private val permission = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { grants -> if (grants.values.any { it }) startGps() }
+    private val permission = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { grants ->
+        permissionResultGranted = grants[Manifest.permission.ACCESS_FINE_LOCATION] == true || grants[Manifest.permission.ACCESS_COARSE_LOCATION] == true
+        permissionResultReady = true
+    }
     override fun onCreate(savedInstanceState:Bundle?) { super.onCreate(savedInstanceState); setContent { SpeedApp(this,::startGps,::stopGps,::askLocation) } }
     private fun askLocation() { permission.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION,Manifest.permission.ACCESS_COARSE_LOCATION)) }
     private fun startGps() {
@@ -91,6 +94,8 @@ class MainActivity : ComponentActivity() {
     override fun onDestroy(){ super.onDestroy() }
 }
 @Volatile private var latestLocation:Location?=null
+@Volatile private var permissionResultGranted=false
+@Volatile private var permissionResultReady=false
 
 @Composable fun SpeedApp(ctx:Context,start:()->Unit,stop:()->Unit,ask:()->Unit) {
     var tab by remember { mutableStateOf("Medidor") }
@@ -119,6 +124,23 @@ class MainActivity : ComponentActivity() {
     var stops by remember { mutableStateOf(listOf<StopPoint>()) }
     var stoppedSeconds by remember { mutableLongStateOf(0L) }
     var activeStopIndex by remember { mutableIntStateOf(-1) }
+    var waitingForPermissionStart by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        while(true) {
+            if(permissionResultReady) {
+                permissionResultReady=false
+                if(waitingForPermissionStart && permissionResultGranted) {
+                    seconds=0L; distance=0.0; maxSpeed=0.0; speed=0.0
+                    points=emptyList(); stops=emptyList(); stoppedSeconds=0L; activeStopIndex=-1
+                    lastLoc=null; lastTime=0L; recentFixes=emptyList(); latestLocation=null
+                    running=true
+                    start()
+                }
+                waitingForPermissionStart=false
+            }
+            kotlinx.coroutines.delay(250)
+        }
+    }
     LaunchedEffect(tab) { while(tab=="Mapa") {
         latestLocation?.let { l ->
             if(l.hasAccuracy() && l.accuracy<60) {
@@ -132,13 +154,12 @@ class MainActivity : ComponentActivity() {
         while(running) {
             kotlinx.coroutines.delay(1000)
             val l=latestLocation
-            if(l!=null && l.hasAccuracy() && l.accuracy<45f) {
+            if(l!=null && l.hasAccuracy() && l.accuracy<60f) {
                 // Procesar cada fix GPS una sola vez: evita sumar distancia/paradas con la misma lectura repetida.
                 if(l.time>lastTime) {
                     val elapsedSeconds=if(lastTime>0L) ((l.time-lastTime).toDouble()/1000.0).coerceIn(0.1,5.0) else 0.0
                     val rawKmh=if(l.hasSpeed() && l.speed.isFinite()) l.speed.toDouble()*3.6 else 0.0
                     val deltaMeters=if(lastLoc!=null && elapsedSeconds>0.0) lastLoc!!.distanceTo(l).toDouble() else 0.0
-                    val derivedKmh=if(elapsedSeconds>0.0) deltaMeters/elapsedSeconds*3.6 else 0.0
                     // Use a short GPS window to reject random coordinate drift while stationary.
                     // A single noisy fix must not make the speedometer jump.
                     recentFixes=(recentFixes.filter { l.time-it.time<=7000L }+Location(l)).takeLast(8)
@@ -147,8 +168,10 @@ class MainActivity : ComponentActivity() {
                     val windowMeters=if(windowStart!=null && windowSeconds>=3.0) windowStart.distanceTo(l).toDouble() else 0.0
                     val windowKmh=if(windowSeconds>=3.0) windowMeters/windowSeconds*3.6 else 0.0
                     val speedAccuracyOk=Build.VERSION.SDK_INT<26 || !l.hasSpeedAccuracy() || l.speedAccuracyMetersPerSecond<=1.0f
-                    val enoughWindowMotion=windowSeconds>=3.0 && windowMeters>=3.0
-                    val stationaryWindow=windowSeconds>=3.0 && windowMeters<3.0
+                    val movementThreshold=if(mode=="Caminar") 1.5 else 3.0
+                    val stationaryThreshold=if(mode=="Caminar") 1.2 else 3.0
+                    val enoughWindowMotion=windowSeconds>=3.0 && windowMeters>=movementThreshold
+                    val stationaryWindow=windowSeconds>=3.0 && windowMeters<stationaryThreshold
                     val measured=when {
                         stationaryWindow -> 0.0
                         enoughWindowMotion && windowKmh in 1.0..260.0 -> windowKmh
@@ -174,7 +197,9 @@ class MainActivity : ComponentActivity() {
                             activeStopIndex=-1
                         }
                         // Ignore sub-2 m GPS drift so a stationary phone doesn't accumulate distance.
-                        if(lastLoc!=null && deltaMeters>=2.0 && deltaMeters<=150.0 && measured>0.0) distance+=deltaMeters/1000.0
+                        val minSegmentMeters=if(mode=="Caminar") 0.5 else 1.0
+                        val maxSegmentMeters=if(mode=="Caminar") 60.0 else 150.0
+                        if(lastLoc!=null && deltaMeters>=minSegmentMeters && deltaMeters<=maxSegmentMeters && measured>0.0) distance+=deltaMeters/1000.0
                         lastLoc=Location(l)
                         lastTime=l.time
                         currentPosition=Pair(l.latitude,l.longitude)
@@ -222,13 +247,14 @@ class MainActivity : ComponentActivity() {
                 when(tab) {
                     "Medidor" -> PremiumDashboard(mode, { mode=it }, running, dialSpeed, unit, mainMax.coerceAtMost(dialMax), mainAvg, distance, seconds, edge, hud, {hud=!hud}, clockStyle, lightTheme) {
                         if(!running){
-                            if(ContextCompat.checkSelfPermission(ctx,Manifest.permission.ACCESS_FINE_LOCATION)!=PackageManager.PERMISSION_GRANTED && ContextCompat.checkSelfPermission(ctx,Manifest.permission.ACCESS_COARSE_LOCATION)!=PackageManager.PERMISSION_GRANTED) ask()
-                            else { seconds=0L; distance=0.0; maxSpeed=0.0; speed=0.0; points=emptyList(); stops=emptyList(); stoppedSeconds=0L; activeStopIndex=-1; lastLoc=null; lastTime=0L; recentFixes=emptyList(); running=true; start() }
+                            if(ContextCompat.checkSelfPermission(ctx,Manifest.permission.ACCESS_FINE_LOCATION)!=PackageManager.PERMISSION_GRANTED && ContextCompat.checkSelfPermission(ctx,Manifest.permission.ACCESS_COARSE_LOCATION)!=PackageManager.PERMISSION_GRANTED) { waitingForPermissionStart=true; ask() }
+                            else { seconds=0L; distance=0.0; maxSpeed=0.0; speed=0.0; points=emptyList(); stops=emptyList(); stoppedSeconds=0L; activeStopIndex=-1; lastLoc=null; lastTime=0L; recentFixes=emptyList(); latestLocation=null; running=true; start() }
                         } else {
                             running=false; stop(); speed=0.0
-                            if(distance>0.001){
+                            if(seconds>0L){
                                 val sdf=SimpleDateFormat("dd/MM/yyyy HH:mm",Locale.getDefault())
-                                trips=trips+Trip(sdf.format(Date()),mode,distance,avgKmh,maxSpeed,seconds,points.toList(),stops.toList())
+                                val completedTrip=Trip(sdf.format(Date()),mode,distance,avgKmh,maxSpeed,seconds,points.toList(),stops.toList())
+                                trips=trips+completedTrip
                                 saveTrips(ctx,trips)
                             }
                         }
@@ -638,13 +664,14 @@ class GpsTrackingService : Service() {
         if (!fine && !coarse) { stopSelf(); return }
         val request = LocationRequest.Builder(Priority.PRIORITY_HIGH_ACCURACY, 1000L).setMinUpdateIntervalMillis(500L).build()
         callback = object : LocationCallback() {
-            override fun onLocationResult(result: LocationResult) { result.lastLocation?.let { latestLocation = it } }
+            override fun onLocationResult(result: LocationResult) { (result.lastLocation ?: result.locations.lastOrNull())?.let { latestLocation = Location(it) } }
         }
         fused.requestLocationUpdates(request, callback!!, Looper.getMainLooper())
     }
     override fun onDestroy() {
         callback?.let { fused.removeLocationUpdates(it) }
         callback = null
+        latestLocation = null
         super.onDestroy()
     }
     override fun onBind(intent: Intent?): IBinder? = null
