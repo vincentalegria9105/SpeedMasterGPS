@@ -115,7 +115,9 @@ class MainActivity : ComponentActivity() {
     var points by remember { mutableStateOf(listOf<Pair<Double,Double>>()) }
     var lastTime by remember { mutableLongStateOf(0L) }
     var lastLoc by remember { mutableStateOf<Location?>(null) }
-    var stops by remember { mutableStateOf(listOf<StopPoint>()) }\n    var stoppedSeconds by remember { mutableLongStateOf(0L) }\n    var activeStopIndex by remember { mutableIntStateOf(-1) }
+    var stops by remember { mutableStateOf(listOf<StopPoint>()) }
+    var stoppedSeconds by remember { mutableLongStateOf(0L) }
+    var activeStopIndex by remember { mutableIntStateOf(-1) }
     LaunchedEffect(tab) { while(tab=="Mapa") {
         latestLocation?.let { l ->
             if(l.hasAccuracy() && l.accuracy<60) {
