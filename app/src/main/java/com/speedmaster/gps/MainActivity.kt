@@ -167,8 +167,12 @@ class MainActivity : ComponentActivity() {
                     }
                     "Mapa" -> Column(Modifier.fillMaxSize().padding(bottom=8.dp)){
                         Row(Modifier.fillMaxWidth().padding(vertical=8.dp),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically){
-                            Column { Text("MAPA EN DIRECTO",color=Gold,fontWeight=FontWeight.Bold,fontSize=12.sp,letterSpacing=1.7.sp); Text(if(points.isEmpty()) "Esperando señal GPS" else points.size.toString()+" puntos de ruta",color=Muted,fontSize=10.sp) }
-                            Icon(Icons.Filled.MyLocation,null,tint=Green)
+                            Column { Text("MAPA EN DIRECTO",color=Gold,fontWeight=FontWeight.Bold,fontSize=12.sp,letterSpacing=1.7.sp); Text(if(currentPosition==null) "Activa ubicación para centrar el mapa" else "Toca el mapa para marcar destino",color=Muted,fontSize=10.sp,fontWeight=FontWeight.Bold) }
+                            Button(onClick={
+                                if(ContextCompat.checkSelfPermission(ctx,Manifest.permission.ACCESS_FINE_LOCATION)!=PackageManager.PERMISSION_GRANTED && ContextCompat.checkSelfPermission(ctx,Manifest.permission.ACCESS_COARSE_LOCATION)!=PackageManager.PERMISSION_GRANTED) ask() else start()
+                            },contentPadding=PaddingValues(horizontal=10.dp,vertical=5.dp)){
+                                Icon(Icons.Filled.MyLocation,null,tint=Color.White,modifier=Modifier.size(15.dp)); Spacer(Modifier.width(4.dp)); Text("MI UBICACIÓN",fontSize=9.sp,fontWeight=FontWeight.Bold)
+                            }
                         }
                         Box(Modifier.weight(1f).fillMaxWidth().border(1.dp,Color(0xFF24413B),RoundedCornerShape(22.dp)).background(Panel,RoundedCornerShape(22.dp)).padding(3.dp)){ LiveRouteMap(points,currentPosition,currentBearing,destination,{destination=it},Modifier.fillMaxSize()) }
                         Row(Modifier.fillMaxWidth().padding(top=10.dp),horizontalArrangement=Arrangement.spacedBy(8.dp)){
@@ -393,7 +397,7 @@ fun SpeedGauge(speed:Double,unit:String,color:Color,mode:String,clockStyle:Strin
 }
 
 @Composable
-fun LiveRouteMap(points:List<Pair<Double,Double>>,modifier:Modifier=Modifier){
+fun LiveRouteMap(points:List<Pair<Double,Double>>,current:Pair<Double,Double>?,bearing:Float,destination:Pair<Double,Double>?,onDestination:(Pair<Double,Double>?)->Unit,modifier:Modifier=Modifier){
     val ctx=LocalContext.current
     val map=remember {
         Configuration.getInstance().load(ctx,android.preference.PreferenceManager.getDefaultSharedPreferences(ctx))
@@ -403,14 +407,29 @@ fun LiveRouteMap(points:List<Pair<Double,Double>>,modifier:Modifier=Modifier){
     AndroidView(factory={map},modifier=modifier,update={view->
         view.overlays.clear()
         view.overlays.add(CopyrightOverlay(ctx))
+        view.overlays.add(MapEventsOverlay(ctx,object:MapEventsReceiver{
+            override fun singleTapConfirmedHelper(p:GeoPoint):Boolean { onDestination(Pair(p.latitude,p.longitude)); return true }
+            override fun longPressHelper(p:GeoPoint):Boolean { onDestination(Pair(p.latitude,p.longitude)); return true }
+        }))
         if(points.isNotEmpty()){
             val geo=points.map{GeoPoint(it.first,it.second)}
             val line=Polyline().apply { setPoints(geo); outlinePaint.color=android.graphics.Color.rgb(0,229,160); outlinePaint.strokeWidth=9f }
             view.overlays.add(line)
             val marker=Marker(view).apply { position=geo.last(); title="Posición actual"; snippet="Último punto GPS registrado"; setAnchor(Marker.ANCHOR_CENTER,Marker.ANCHOR_BOTTOM) }
             view.overlays.add(marker)
-            view.controller.animateTo(geo.last())
-        } else { view.controller.setZoom(3.0); view.controller.setCenter(GeoPoint(20.0,0.0)) }
+        }
+        if(current!=null){
+            val here=GeoPoint(current.first,current.second)
+            val currentMarker=Marker(view).apply { position=here; title="Mi ubicación"; snippet="Dirección de marcha: ${bearing.toInt()}°"; rotation=bearing; setAnchor(Marker.ANCHOR_CENTER,Marker.ANCHOR_CENTER) }
+            view.overlays.add(currentMarker)
+            if(points.isEmpty()) view.controller.setZoom(16.0)
+            view.controller.animateTo(here)
+        } else if(points.isEmpty()) { view.controller.setZoom(3.0); view.controller.setCenter(GeoPoint(20.0,0.0)) }
+        if(destination!=null){
+            val target=GeoPoint(destination.first,destination.second)
+            view.overlays.add(Marker(view).apply{position=target;title="Destino marcado";setAnchor(Marker.ANCHOR_CENTER,Marker.ANCHOR_BOTTOM)})
+            if(current!=null){val route=Polyline().apply{setPoints(listOf(GeoPoint(current.first,current.second),target));outlinePaint.color=android.graphics.Color.rgb(216,177,90);outlinePaint.strokeWidth=6f};view.overlays.add(route)}
+        }
         view.invalidate()
     })
     DisposableEffect(map){ map.onResume(); onDispose { map.onPause(); map.onDetach() } }
