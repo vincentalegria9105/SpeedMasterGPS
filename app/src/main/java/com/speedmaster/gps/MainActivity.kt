@@ -314,11 +314,11 @@ fun PremiumDashboard(
             }
         }
         Box(Modifier.weight(1f).fillMaxWidth(),contentAlignment=Alignment.Center){
-            Canvas(Modifier.fillMaxSize()){
+            if(clockStyle!="Digital") Canvas(Modifier.fillMaxSize()){
                 val r=minOf(size.width,size.height)*.47f
                 drawCircle(Color(0xFF000000),radius=r,center=Offset(size.width/2,size.height/2))
-                drawCircle(glow.copy(alpha=.025f),radius=r*.92f,center=Offset(size.width/2,size.height/2))
-                drawCircle(Color(0xFF101817),radius=r,center=Offset(size.width/2,size.height/2),style=Stroke(width=1.2f))
+                if(clockStyle=="Sport") drawCircle(glow.copy(alpha=.045f),radius=r*.92f,center=Offset(size.width/2,size.height/2))
+                drawCircle(if(clockStyle=="Minimal") Color(0xFF202725) else Color(0xFF101817),radius=r,center=Offset(size.width/2,size.height/2),style=Stroke(width=if(clockStyle=="Minimal") .7f else 1.2f))
             }
             Column(Modifier.fillMaxSize(),horizontalAlignment=Alignment.CenterHorizontally){
                 Row(Modifier.fillMaxWidth().padding(start=8.dp,end=8.dp,top=5.dp),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically){
