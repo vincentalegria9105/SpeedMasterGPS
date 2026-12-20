@@ -194,30 +194,45 @@ class MainActivity : ComponentActivity() {
                             MetricCard("MÁXIMA","%.1f".format(maxSpeed),"km/h",Icons.Filled.TrendingUp,edge,Modifier.weight(1f))
                         }
                     }
-                    "Recorridos" -> Column(Modifier.fillMaxSize().padding(top=12.dp)){
-                        Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
-                            Column(Modifier.weight(1f)){
-                                Text("TUS RECORRIDOS",color=Gold,fontWeight=FontWeight.Black,fontSize=14.sp,letterSpacing=1.8.sp)
-                                Text("Historial guardado en este dispositivo",color=Color(0xFFB7C4C1),fontSize=11.sp,fontWeight=FontWeight.Medium)
-                            }
-
-                        }
-                        if(deleteTripIndex!=null) AlertDialog(onDismissRequest={deleteTripIndex=null},title={Text("Borrar recorrido",fontWeight=FontWeight.Bold)},text={Text("¿Quieres borrar solamente este recorrido?")},confirmButton={TextButton(onClick={deleteTripIndex?.let { idx -> if(idx in trips.indices) trips=trips.toMutableList().also{it.removeAt(idx)} };saveTrips(ctx,trips);deleteTripIndex=null}){Text("BORRAR",color=Color(0xFFFF6575),fontWeight=FontWeight.Bold)}},dismissButton={TextButton(onClick={deleteTripIndex=null}){Text("CANCELAR")}})
-                        Spacer(Modifier.height(12.dp))
-                        if(trips.isEmpty()) Box(Modifier.fillMaxSize(),contentAlignment=Alignment.Center){ Column(horizontalAlignment=Alignment.CenterHorizontally){ Icon(Icons.Filled.Route,null,tint=Muted,modifier=Modifier.size(38.dp)); Spacer(Modifier.height(10.dp)); Text("Todavía no hay recorridos",color=Color.White,fontWeight=FontWeight.SemiBold); Text("Tus viajes aparecerán aquí al finalizarlos.",color=Muted,fontSize=11.sp) } }
-                        else LazyColumn(verticalArrangement=Arrangement.spacedBy(10.dp)){ items(trips.indices.reversed().toList()){ idx ->
-                            val t=trips[idx]
-                            Row(Modifier.fillMaxWidth().background(Color(0xFF050707),RoundedCornerShape(17.dp)).border(1.dp,Color(0xFF101817),RoundedCornerShape(17.dp)).padding(15.dp),verticalAlignment=Alignment.CenterVertically){
-                                Box(Modifier.size(40.dp).background(Color(0xFF132720),CircleShape),contentAlignment=Alignment.Center){ Icon(Icons.Filled.Route,null,tint=Green) }
-                                Spacer(Modifier.width(12.dp))
-                                Column(Modifier.weight(1f)){
-                                    Text(t.mode.uppercase(),color=Color.White,fontWeight=FontWeight.Bold,fontSize=13.sp)
-                                    Text(t.date,color=Muted,fontSize=10.sp)
-                                    Text("Media %.1f km/h  ·  Máxima %.1f km/h".format(t.avg,t.max),color=Muted,fontSize=10.sp)
+                    "Recorridos" -> {
+                        val detail=selectedTrip
+                        if(detail!=null){
+                            Column(Modifier.fillMaxSize().padding(top=6.dp,bottom=6.dp)){
+                                Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
+                                    IconButton(onClick={selectedTrip=null}){Icon(Icons.Filled.ArrowBack,null,tint=Green)}
+                                    Column(Modifier.weight(1f)){Text("DETALLES DEL VIAJE",color=Gold,fontWeight=FontWeight.Black,fontSize=14.sp);Text(detail.date,color=Muted,fontSize=11.sp)}
                                 }
-                                Column(horizontalAlignment=Alignment.End){ Text("%.2f".format(t.distance),color=Green,fontWeight=FontWeight.Bold,fontSize=18.sp); Text("km",color=Muted,fontSize=10.sp); IconButton(onClick={deleteTripIndex=idx},modifier=Modifier.size(32.dp)){Icon(Icons.Filled.Delete,null,tint=Color(0xFFFF6575),modifier=Modifier.size(17.dp))} }
+                                Box(Modifier.weight(1f).fillMaxWidth().clip(RoundedCornerShape(20.dp)).border(1.dp,Color(0xFF24413B),RoundedCornerShape(20.dp))){
+                                    LiveRouteMap(detail.route?:emptyList(),detail.route?.lastOrNull(),0f,null,{},Modifier.fillMaxSize().clip(RoundedCornerShape(20.dp)))
+                                }
+                                Text(if(detail.route.isNullOrEmpty()) "Sin trayectoria GPS guardada" else "TRAYECTORIA DEL RECORRIDO",color=Gold,fontWeight=FontWeight.Bold,fontSize=11.sp,modifier=Modifier.padding(top=8.dp,bottom=6.dp))
+                                Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
+                                    MetricCard("DISTANCIA","%.2f".format(detail.distance),"km",Icons.Filled.Route,Green,Modifier.weight(1f))
+                                    MetricCard("MÁXIMA","%.1f".format(detail.max),"km/h",Icons.Filled.TrendingUp,Gold,Modifier.weight(1f))
+                                }
+                                Row(Modifier.fillMaxWidth().padding(top=7.dp),horizontalArrangement=Arrangement.spacedBy(8.dp)){
+                                    MetricCard("MEDIA","%.1f".format(detail.avg),"km/h",Icons.Filled.ShowChart,Color(0xFF56D8FF),Modifier.weight(1f))
+                                    MetricCard("DURACIÓN","%02d:%02d:%02d".format(detail.seconds/3600,(detail.seconds/60)%60,detail.seconds%60),"",Icons.Filled.Timer,Gold,Modifier.weight(1f))
+                                }
+                                Text("Modo: ${detail.mode}",color=Muted,fontWeight=FontWeight.Bold,fontSize=12.sp,modifier=Modifier.padding(top=7.dp))
                             }
-                        } }
+                        } else Column(Modifier.fillMaxSize().padding(top=12.dp)){
+                            Text("TUS RECORRIDOS",color=Gold,fontWeight=FontWeight.Black,fontSize=14.sp,letterSpacing=1.8.sp)
+                            Text("Toca un viaje para ver su mapa y estadísticas",color=Color(0xFFB7C4C1),fontSize=11.sp,fontWeight=FontWeight.Medium)
+                            if(deleteTripIndex!=null) AlertDialog(onDismissRequest={deleteTripIndex=null},title={Text("Borrar recorrido",fontWeight=FontWeight.Bold)},text={Text("¿Quieres borrar solamente este recorrido?")},confirmButton={TextButton(onClick={deleteTripIndex?.let { idx -> if(idx in trips.indices) trips=trips.toMutableList().also{it.removeAt(idx)} };saveTrips(ctx,trips);deleteTripIndex=null}){Text("BORRAR",color=Color(0xFFFF6575),fontWeight=FontWeight.Bold)}},dismissButton={TextButton(onClick={deleteTripIndex=null}){Text("CANCELAR")}})
+                            Spacer(Modifier.height(12.dp))
+                            if(trips.isEmpty()) Box(Modifier.fillMaxSize(),contentAlignment=Alignment.Center){Column(horizontalAlignment=Alignment.CenterHorizontally){Icon(Icons.Filled.Route,null,tint=Muted,modifier=Modifier.size(38.dp));Spacer(Modifier.height(10.dp));Text("Todavía no hay recorridos",color=Color.White,fontWeight=FontWeight.SemiBold);Text("Tus viajes aparecerán aquí al finalizarlos.",color=Muted,fontSize=11.sp)}}
+                            else LazyColumn(verticalArrangement=Arrangement.spacedBy(10.dp)){items(trips.indices.reversed().toList()){idx->
+                                val t=trips[idx]
+                                Row(Modifier.fillMaxWidth().clickable{selectedTrip=t}.background(Color(0xFF050707),RoundedCornerShape(17.dp)).border(1.dp,Color(0xFF101817),RoundedCornerShape(17.dp)).padding(15.dp),verticalAlignment=Alignment.CenterVertically){
+                                    Box(Modifier.size(40.dp).background(Color(0xFF132720),CircleShape),contentAlignment=Alignment.Center){Icon(Icons.Filled.Route,null,tint=Green)}
+                                    Spacer(Modifier.width(12.dp))
+                                    Column(Modifier.weight(1f)){Text(t.mode.uppercase(),color=Color.White,fontWeight=FontWeight.Bold,fontSize=13.sp);Text(t.date,color=Muted,fontSize=10.sp);Text("Media %.1f km/h  ·  Máxima %.1f km/h".format(t.avg,t.max),color=Muted,fontSize=10.sp)}
+                                    Column(horizontalAlignment=Alignment.End){Text("%.2f".format(t.distance),color=Green,fontWeight=FontWeight.Bold,fontSize=18.sp);Text("km",color=Muted,fontSize=10.sp);IconButton(onClick={deleteTripIndex=idx},modifier=Modifier.size(32.dp)){Icon(Icons.Filled.Delete,null,tint=Color(0xFFFF6575),modifier=Modifier.size(17.dp))}}
+                                    Icon(Icons.Filled.ChevronRight,null,tint=Muted)
+                                }
+                            }}
+                        }
                     }
                     else -> Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(top=12.dp,bottom=20.dp)){
                         Text("AJUSTES",color=Gold,fontWeight=FontWeight.Bold,fontSize=13.sp,letterSpacing=1.8.sp)
