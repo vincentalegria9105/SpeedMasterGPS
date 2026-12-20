@@ -406,6 +406,41 @@ fun ClockPreview(style:String,accent:Color){
 }
 
 @Composable
+fun CasioDigits(value:Int,color:Color,modifier:Modifier=Modifier){
+    val digits=value.coerceAtLeast(0).toString().takeLast(3).padStart(3,'0')
+    val masks=mapOf(
+        '0' to intArrayOf(1,1,1,1,1,1,0), '1' to intArrayOf(0,1,1,0,0,0,0),
+        '2' to intArrayOf(1,1,0,1,1,0,1), '3' to intArrayOf(1,1,1,1,0,0,1),
+        '4' to intArrayOf(0,1,1,0,0,1,1), '5' to intArrayOf(1,0,1,1,0,1,1),
+        '6' to intArrayOf(1,0,1,1,1,1,1), '7' to intArrayOf(1,1,1,0,0,0,0),
+        '8' to intArrayOf(1,1,1,1,1,1,1), '9' to intArrayOf(1,1,1,1,0,1,1)
+    )
+    Canvas(modifier){
+        val digitW=size.width/3f
+        val h=size.height*.88f
+        val top=(size.height-h)/2f
+        val t=digitW*.105f
+        val inset=t*.65f
+        digits.forEachIndexed { index,ch ->
+            val x=index*digitW
+            val segs=listOf(
+                androidx.compose.ui.geometry.Offset(x+inset,top) to androidx.compose.ui.geometry.Offset(x+digitW-inset,top+t),
+                androidx.compose.ui.geometry.Offset(x+digitW-t,top+inset) to androidx.compose.ui.geometry.Offset(x+digitW,top+h/2-t/2),
+                androidx.compose.ui.geometry.Offset(x+digitW-t,top+h/2+t/2) to androidx.compose.ui.geometry.Offset(x+digitW,top+h-inset),
+                androidx.compose.ui.geometry.Offset(x+inset,top+h-t) to androidx.compose.ui.geometry.Offset(x+digitW-inset,top+h),
+                androidx.compose.ui.geometry.Offset(x,top+h/2+t/2) to androidx.compose.ui.geometry.Offset(x+t,top+h-inset),
+                androidx.compose.ui.geometry.Offset(x,top+inset) to androidx.compose.ui.geometry.Offset(x+t,top+h/2-t/2),
+                androidx.compose.ui.geometry.Offset(x+inset,top+h/2-t/2) to androidx.compose.ui.geometry.Offset(x+digitW-inset,top+h/2+t/2)
+            )
+            segs.forEachIndexed { i,p ->
+                val on=masks[ch]?.get(i)==1
+                drawRect(color.copy(alpha=if(on) 1f else .075f),p.first,androidx.compose.ui.geometry.Size(p.second.x-p.first.x,p.second.y-p.first.y))
+            }
+        }
+    }
+}
+
+@Composable
 fun SpeedGauge(speed:Double,unit:String,color:Color,mode:String,clockStyle:String,lightTheme:Boolean,modifier:Modifier=Modifier){
     val dialMaxKmh=when(mode) { "Bicicleta" -> 100f; "Caminar" -> 35f; else -> 220f }
     val dialMax=if(unit=="km/h") dialMaxKmh else dialMaxKmh*0.621371f
@@ -451,15 +486,11 @@ fun SpeedGauge(speed:Double,unit:String,color:Color,mode:String,clockStyle:Strin
             }
         }
         Column(horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.Center){
-            Text(
-                speed.toInt().toString(),
-                fontSize=if(clockStyle=="Digital") 104.sp else 80.sp,
-                fontWeight=FontWeight.Black,
-                color=animatedColor,
-                letterSpacing=if(clockStyle=="Digital") (-2).sp else (-4).sp,
-                fontFamily=if(clockStyle=="Digital") androidx.compose.ui.text.font.FontFamily.Monospace else androidx.compose.ui.text.font.FontFamily.Default,
-                maxLines=1
-            )
+            if(clockStyle=="Digital") {
+                CasioDigits(speed.toInt(),animatedColor,Modifier.fillMaxWidth(.88f).height(112.dp))
+            } else {
+                Text(speed.toInt().toString(),fontSize=80.sp,fontWeight=FontWeight.Black,color=animatedColor,letterSpacing=(-4).sp,maxLines=1)
+            }
             Text(unit,color=animatedColor,fontSize=if(clockStyle=="Digital") 20.sp else 16.sp,fontWeight=FontWeight.Black,letterSpacing=if(clockStyle=="Digital") 2.sp else 3.sp)
             if(clockStyle!="Digital") {
                 Spacer(Modifier.height(7.dp))
