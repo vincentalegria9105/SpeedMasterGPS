@@ -19,6 +19,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
@@ -215,39 +217,46 @@ class MainActivity : ComponentActivity() {
                             }
                         } }
                     }
-                    else -> Column(Modifier.fillMaxSize().padding(top=12.dp)){
+                    else -> Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(top=12.dp,bottom=20.dp)){
                         Text("AJUSTES",color=Gold,fontWeight=FontWeight.Bold,fontSize=13.sp,letterSpacing=1.8.sp)
-                        Text("Configura tu experiencia de conducción",color=Muted,fontSize=11.sp)
+                        Text("Configura tu experiencia de conducción",color=Muted,fontSize=13.sp,fontWeight=FontWeight.SemiBold)
                         Spacer(Modifier.height(14.dp))
                         Column(Modifier.fillMaxWidth().background(Color(0xFF0B1214),RoundedCornerShape(18.dp)).border(1.dp,Color(0xFF1B292B),RoundedCornerShape(18.dp)).padding(16.dp)){
-                            Text("TEMA DE PANTALLA",color=Muted,fontSize=10.sp,letterSpacing=1.4.sp,fontWeight=FontWeight.Black)
+                            Text("TEMA DE PANTALLA",color=Muted,fontSize=12.sp,letterSpacing=1.4.sp,fontWeight=FontWeight.Black)
                         Row(Modifier.fillMaxWidth().padding(top=8.dp),horizontalArrangement=Arrangement.spacedBy(8.dp)){
                             listOf(false,true).forEach { light -> Box(Modifier.weight(1f).background(if(lightTheme==light) Color(0xFF123328) else Color(0xFF11191B),RoundedCornerShape(12.dp)).border(1.dp,if(lightTheme==light) Green else Color(0xFF263234),RoundedCornerShape(12.dp)).clickable{lightTheme=light;ctx.getSharedPreferences("speedmaster",0).edit().putBoolean("lightTheme",light).apply()}.padding(12.dp),contentAlignment=Alignment.Center){ Text(if(light) "CLARO" else "OSCURO AMOLED",color=if(lightTheme==light) Green else Color.White,fontWeight=FontWeight.Bold,fontSize=10.sp) } }
                         }
                         HorizontalDivider(color=Color(0xFF263234),modifier=Modifier.padding(vertical=12.dp))
-                        Text("DISEÑO DEL RELOJ",color=Muted,fontSize=10.sp,letterSpacing=1.4.sp,fontWeight=FontWeight.Black)
-                        Row(Modifier.fillMaxWidth().padding(top=8.dp),horizontalArrangement=Arrangement.spacedBy(6.dp)){
-                            listOf("Sport","Clásico","Minimal").forEach { style -> Box(Modifier.weight(1f).background(if(clockStyle==style) Color(0xFF123328) else Color(0xFF11191B),RoundedCornerShape(10.dp)).border(1.dp,if(clockStyle==style) Green else Color(0xFF263234),RoundedCornerShape(10.dp)).clickable{clockStyle=style;ctx.getSharedPreferences("speedmaster",0).edit().putString("clockStyle",style).apply()}.padding(vertical=11.dp),contentAlignment=Alignment.Center){Text(style,color=if(clockStyle==style) Green else Color.White,fontWeight=FontWeight.Bold,fontSize=10.sp)} }
+                        Text("DISEÑO DEL RELOJ",color=Muted,fontSize=12.sp,letterSpacing=1.4.sp,fontWeight=FontWeight.Black)
+                        Row(Modifier.fillMaxWidth().padding(top=10.dp),horizontalArrangement=Arrangement.spacedBy(7.dp)){
+                            listOf("Sport","Clásico","Minimal").forEach { style ->
+                                Column(Modifier.weight(1f).background(if(clockStyle==style) Color(0xFF123328) else Color(0xFF11191B),RoundedCornerShape(12.dp)).border(1.dp,if(clockStyle==style) Green else Color(0xFF263234),RoundedCornerShape(12.dp)).clickable{clockStyle=style;ctx.getSharedPreferences("speedmaster",0).edit().putString("clockStyle",style).apply()}.padding(7.dp),horizontalAlignment=Alignment.CenterHorizontally){
+                                    ClockPreview(style,if(clockStyle==style) Green else Muted)
+                                    Spacer(Modifier.height(5.dp))
+                                    Text(style,color=if(clockStyle==style) Green else Color.White,fontWeight=FontWeight.Bold,fontSize=10.sp)
+                                    Text(if(style=="Sport") "Aguja + halo" else if(style=="Clásico") "Escala completa" else "Limpio",color=Muted,fontSize=7.sp)
+                                }
+                            }
                         }
                         Spacer(Modifier.height(14.dp))
-                        Text("UNIDAD DE VELOCIDAD",color=Muted,fontSize=10.sp,letterSpacing=1.4.sp,fontWeight=FontWeight.Black)
+                        Text("UNIDAD DE VELOCIDAD",color=Muted,fontSize=12.sp,letterSpacing=1.4.sp,fontWeight=FontWeight.Black)
                             Spacer(Modifier.height(9.dp))
                             Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
                                 listOf("km/h","mph").forEach { u -> Box(Modifier.weight(1f).background(if(unit==u) Color(0xFF123328) else Color(0xFF11191B),RoundedCornerShape(12.dp)).border(1.dp,if(unit==u) Green else Color(0xFF263234),RoundedCornerShape(12.dp)).clickable{unit=u}.padding(14.dp),contentAlignment=Alignment.Center){ Text(u,color=if(unit==u) Green else Color.White,fontWeight=FontWeight.Bold) } }
                             }
                             HorizontalDivider(color=Color(0xFF263234),modifier=Modifier.padding(vertical=17.dp))
-                            Text("ALERTA DE VELOCIDAD",color=Muted,fontSize=9.sp,letterSpacing=1.4.sp,fontWeight=FontWeight.Bold)
+                            Text("ALERTA DE VELOCIDAD",color=Muted,fontSize=11.sp,letterSpacing=1.4.sp,fontWeight=FontWeight.Bold)
                             Row(verticalAlignment=Alignment.CenterVertically){ Slider(value=alert.toFloat(),onValueChange={alert=it.toInt()},valueRange=40f..180f,modifier=Modifier.weight(1f)); Text("$alert km/h",color=Gold,fontWeight=FontWeight.Bold,fontSize=12.sp) }
                             Row(verticalAlignment=Alignment.CenterVertically){ Text("Vibración de alerta",color=Color.White,modifier=Modifier.weight(1f)); Switch(checked=alertEnabled,onCheckedChange={alertEnabled=it}) }
                         }
                         Spacer(Modifier.height(14.dp))
-                        Text("COLORES DINÁMICOS",color=Muted,fontSize=9.sp,letterSpacing=1.4.sp,fontWeight=FontWeight.Bold)
+                        Text("COLORES DINÁMICOS",color=Muted,fontSize=11.sp,letterSpacing=1.4.sp,fontWeight=FontWeight.Bold)
                         Spacer(Modifier.height(8.dp))
                         Row(Modifier.fillMaxWidth().background(Color(0xFF0B1214),RoundedCornerShape(15.dp)).padding(12.dp),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically){
                             listOf(Color(0xFFFFD43B),Color(0xFFB56BFF),Color(0xFF56D8FF),Color(0xFF347BFF),Color(0xFFFF963C),Color(0xFFFF3C4F)).forEach{ Box(Modifier.size(25.dp).background(it,CircleShape)) }
                         }
                         Spacer(Modifier.height(12.dp))
-                        Text("Los colores cambian según la velocidad en km/h, aunque la unidad de pantalla esté configurada en mph.",color=Muted,fontSize=11.sp)
+                        Text("Los colores cambian según la velocidad en km/h, aunque la unidad de pantalla esté configurada en mph.",color=Muted,fontSize=12.sp,fontWeight=FontWeight.Medium)
                         Spacer(Modifier.height(12.dp))
                         Text("SPEEDMASTER GPS  •  AMOLED EDITION",color=Gold,fontSize=10.sp,letterSpacing=1.2.sp)
                     }
@@ -276,8 +285,8 @@ fun PremiumDashboard(
     Column(Modifier.fillMaxSize().padding(horizontal=12.dp),horizontalAlignment=Alignment.CenterHorizontally){
         Row(Modifier.fillMaxWidth().padding(top=3.dp,bottom=8.dp),verticalAlignment=Alignment.CenterVertically){
             Column(Modifier.weight(1f)){
-                Text("VELOCÍMETRO",color=if(lightTheme) Color(0xFF10191A) else Color.White,fontSize=14.sp,fontWeight=FontWeight.Black,letterSpacing=2.sp)
-                Text(if(running) "MEDICIÓN EN TIEMPO REAL" else "LISTO PARA SALIR",color=if(lightTheme) Color(0xFF53625F) else Muted,fontSize=10.sp,fontWeight=FontWeight.Bold,letterSpacing=1.2.sp)
+                Text("VELOCÍMETRO",color=if(lightTheme) Color(0xFF10191A) else Color.White,fontSize=17.sp,fontWeight=FontWeight.Black,letterSpacing=2.sp)
+                Text(if(running) "MEDICIÓN EN TIEMPO REAL" else "LISTO PARA SALIR",color=if(lightTheme) Color(0xFF53625F) else Muted,fontSize=12.sp,fontWeight=FontWeight.Black,letterSpacing=1.2.sp)
             }
             Row(Modifier.background(Color(0xFF10191A),RoundedCornerShape(14.dp)).padding(3.dp)){
                 listOf("Carro","Bicicleta","Caminar").forEach { m ->
@@ -296,8 +305,8 @@ fun PremiumDashboard(
             }
             Column(Modifier.fillMaxSize(),horizontalAlignment=Alignment.CenterHorizontally){
                 Row(Modifier.fillMaxWidth().padding(start=8.dp,end=8.dp,top=5.dp),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically){
-                    Text(if(running) "● SEÑAL GPS ACTIVA" else "○ GPS EN ESPERA",color=if(running) glow else Muted,fontSize=8.sp,fontWeight=FontWeight.Bold,letterSpacing=.8.sp)
-                    Text(if(speed>=130) "¡VELOCIDAD ALTA!" else "GPS SPEED",color=if(speed>=130) Color(0xFFFF263D) else Muted,fontSize=8.sp,fontWeight=FontWeight.Bold,letterSpacing=1.sp)
+                    Text(if(running) "● SEÑAL GPS ACTIVA" else "○ GPS EN ESPERA",color=if(running) glow else Muted,fontSize=10.sp,fontWeight=FontWeight.Black,letterSpacing=.8.sp)
+                    Text(if(speed>=130) "¡VELOCIDAD ALTA!" else "GPS SPEED",color=if(speed>=130) Color(0xFFFF263D) else Muted,fontSize=10.sp,fontWeight=FontWeight.Black,letterSpacing=1.sp)
                 }
                 Box(Modifier.weight(1f).fillMaxWidth(),contentAlignment=Alignment.Center){ SpeedGauge(speed,unit,glow,mode,clockStyle,lightTheme,Modifier.fillMaxSize()) }
                 Row(Modifier.fillMaxWidth().padding(horizontal=2.dp,vertical=5.dp),horizontalArrangement=Arrangement.spacedBy(8.dp)){
@@ -326,9 +335,9 @@ fun PremiumDashboard(
 @Composable
 fun StatPillar(label:String,value:String,unit:String,icon:androidx.compose.ui.graphics.vector.ImageVector,accent:Color,modifier:Modifier=Modifier){
     Column(modifier.background(Color(0xFF0D1718),RoundedCornerShape(15.dp)).border(1.dp,Color(0xFF1B3030),RoundedCornerShape(15.dp)).padding(horizontal=9.dp,vertical=10.dp)){
-        Row(verticalAlignment=Alignment.CenterVertically){ Icon(icon,null,tint=accent,modifier=Modifier.size(12.dp)); Spacer(Modifier.width(4.dp)); Text(label,color=Muted,fontSize=7.sp,fontWeight=FontWeight.Bold,letterSpacing=.6.sp) }
+        Row(verticalAlignment=Alignment.CenterVertically){ Icon(icon,null,tint=accent,modifier=Modifier.size(12.dp)); Spacer(Modifier.width(4.dp)); Text(label,color=Muted,fontSize=9.sp,fontWeight=FontWeight.Black,letterSpacing=.6.sp) }
         Spacer(Modifier.height(7.dp))
-        Row(verticalAlignment=Alignment.Bottom){ Text(value,color=Color.White,fontSize=16.sp,fontWeight=FontWeight.Black,maxLines=1); Spacer(Modifier.width(3.dp)); Text(unit,color=accent,fontSize=8.sp,fontWeight=FontWeight.Bold) }
+        Row(verticalAlignment=Alignment.Bottom){ Text(value,color=Color.White,fontSize=19.sp,fontWeight=FontWeight.Black,maxLines=1); Spacer(Modifier.width(3.dp)); Text(unit,color=accent,fontSize=10.sp,fontWeight=FontWeight.Black) }
     }
 }
 
@@ -356,6 +365,30 @@ fun MetricCard(label:String,value:String,unit:String,icon:androidx.compose.ui.gr
 }
 
 @Composable
+fun ClockPreview(style:String,accent:Color){
+    Canvas(Modifier.fillMaxWidth().height(47.dp)){
+        val c=Offset(size.width/2,size.height/2)
+        val r=minOf(size.width*.36f,size.height*.43f)
+        val start=135f
+        val sweep=270f
+        drawArc(accent.copy(alpha=.22f),start,sweep,false,Offset(c.x-r,c.y-r),androidx.compose.ui.geometry.Size(r*2,r*2),style=Stroke(3f))
+        drawArc(accent,start,if(style=="Minimal") sweep*.62f else sweep,false,Offset(c.x-r,c.y-r),androidx.compose.ui.geometry.Size(r*2,r*2),style=Stroke(if(style=="Clásico") 3.5f else 2.5f,cap=StrokeCap.Round))
+        val count=if(style=="Clásico") 24 else if(style=="Sport") 12 else 6
+        repeat(count+1){i->
+            val a=Math.toRadians((start+i*sweep/count).toDouble())
+            val p1=Offset(c.x+kotlin.math.cos(a).toFloat()*(r-3f),c.y+kotlin.math.sin(a).toFloat()*(r-3f))
+            val p2=Offset(c.x+kotlin.math.cos(a).toFloat()*(r-if(style=="Clásico") 9f else 6f),c.y+kotlin.math.sin(a).toFloat()*(r-if(style=="Clásico") 9f else 6f))
+            drawLine(accent,p1,p2,if(style=="Clásico") 1.8f else 1.2f)
+        }
+        if(style!="Minimal"){
+            val tip=Offset(c.x-r*.56f,c.y+r*.56f)
+            drawLine(accent,c,tip,2.2f,cap=StrokeCap.Round)
+            drawCircle(accent,2.4f,c)
+        } else drawCircle(accent,3f,c)
+    }
+}
+
+@Composable
 fun SpeedGauge(speed:Double,unit:String,color:Color,mode:String,clockStyle:String,lightTheme:Boolean,modifier:Modifier=Modifier){
     val dialMaxKmh=when(mode) { "Bicicleta" -> 100f; "Caminar" -> 35f; else -> 220f }
     val dialMax=if(unit=="km/h") dialMaxKmh else dialMaxKmh*0.621371f
@@ -371,10 +404,10 @@ fun SpeedGauge(speed:Double,unit:String,color:Color,mode:String,clockStyle:Strin
             val ringSize=androidx.compose.ui.geometry.Size(radius*2,radius*2)
             val base=if(lightTheme) Color(0xFF8C9A96) else Color(0xFF263638)
             drawArc(base,start,sweep,false,Offset(cx-radius,cy-radius),ringSize,style=Stroke(stroke*1.35f,cap=StrokeCap.Round))
-            drawArc(animatedColor.copy(alpha=.16f),start,sweep,false,Offset(cx-radius,cy-radius),ringSize,style=Stroke(stroke*6.5f,cap=StrokeCap.Round))
-            drawArc(animatedColor.copy(alpha=.48f),start,sweep*progress,false,Offset(cx-radius,cy-radius),ringSize,style=Stroke(stroke*3.0f,cap=StrokeCap.Round))
-            drawArc(animatedColor,start,sweep*progress,false,Offset(cx-radius,cy-radius),ringSize,style=Stroke(stroke*1.8f,cap=StrokeCap.Round))
-            val tickCount=if(clockStyle=="Clásico") 72 else if(clockStyle=="Minimal") 36 else 60
+            drawArc(animatedColor.copy(alpha=if(clockStyle=="Minimal") .08f else .16f),start,sweep,false,Offset(cx-radius,cy-radius),ringSize,style=Stroke(stroke*if(clockStyle=="Clásico") 4.5f else 6.5f,cap=StrokeCap.Round))
+            drawArc(animatedColor.copy(alpha=.48f),start,sweep*progress,false,Offset(cx-radius,cy-radius),ringSize,style=Stroke(stroke*if(clockStyle=="Minimal") 2.0f else 3.0f,cap=StrokeCap.Round))
+            drawArc(animatedColor,start,sweep*progress,false,Offset(cx-radius,cy-radius),ringSize,style=Stroke(stroke*if(clockStyle=="Clásico") 2.2f else 1.8f,cap=StrokeCap.Round))
+            val tickCount=if(clockStyle=="Clásico") 72 else if(clockStyle=="Minimal") 24 else 60
             for(i in 0..tickCount){
                 val a=Math.toRadians((start+i*(sweep/tickCount)).toDouble()); val major=i%(tickCount/12)==0
                 val p1=Offset(cx+kotlin.math.cos(a).toFloat()*(radius-stroke*.8f),cy+kotlin.math.sin(a).toFloat()*(radius-stroke*.8f))
@@ -383,12 +416,13 @@ fun SpeedGauge(speed:Double,unit:String,color:Color,mode:String,clockStyle:Strin
             }
             val labelPaint=android.graphics.Paint().apply{isAntiAlias=true;textAlign=android.graphics.Paint.Align.CENTER;textSize=side*.035f;typeface=android.graphics.Typeface.create(android.graphics.Typeface.DEFAULT,android.graphics.Typeface.BOLD);setColor(if(lightTheme) android.graphics.Color.rgb(24,35,32) else android.graphics.Color.rgb(205,218,214))}
             val native=drawContext.canvas.nativeCanvas
-            val labelStep=if(dialMaxKmh==220f) 20 else if(dialMaxKmh==100f) 10 else 5
-            for(v in 0..(dialMax.toInt()/labelStep)){
-                val value=v*labelStep
+            val labelStep=if(dialMaxKmh==220f) (if(unit=="km/h") 20 else 10) else if(dialMaxKmh==100f) (if(unit=="km/h") 10 else 5) else (if(unit=="km/h") 5 else 2)
+            val labelRadius=radius-side*.065f
+            val labels=if(clockStyle=="Minimal") listOf(0,dialMax.toInt()/2,dialMax.toInt()) else (0..(dialMax.toInt()/labelStep)).map{it*labelStep}
+            labels.forEach { value ->
                 val la=Math.toRadians((start+sweep*(value/dialMax)).toDouble())
-                val tx=cx+kotlin.math.cos(la).toFloat()*(radius-side*.145f)
-                val ty=cy+kotlin.math.sin(la).toFloat()*(radius-side*.145f)+labelPaint.textSize*.35f
+                val tx=cx+kotlin.math.cos(la).toFloat()*labelRadius
+                val ty=cy+kotlin.math.sin(la).toFloat()*labelRadius+labelPaint.textSize*.35f
                 native.drawText(value.toString(),tx,ty,labelPaint)
             }
             val angle=Math.toRadians((start+sweep*progress).toDouble())
