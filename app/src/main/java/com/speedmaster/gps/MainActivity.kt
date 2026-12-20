@@ -76,7 +76,8 @@ private val Panel = Color(0xFF050707)
 private val Green = Color(0xFF00E5A0)
 private val Gold = Color(0xFFD8B15A)
 private val Muted = Color(0xFF8B9A98)
-data class Trip(val date:String,val mode:String,val distance:Double,val avg:Double,val max:Double,val seconds:Long,val route:List<Pair<Double,Double>>?=null)
+data class StopPoint(val latitude:Double,val longitude:Double,val durationSeconds:Long)
+data class Trip(val date:String,val mode:String,val distance:Double,val avg:Double,val max:Double,val seconds:Long,val route:List<Pair<Double,Double>>?=null,val stops:List<StopPoint> = emptyList())
 
 class MainActivity : ComponentActivity() {
     private val permission = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { grants -> if (grants.values.any { it }) startGps() }
@@ -113,7 +114,7 @@ class MainActivity : ComponentActivity() {
     var destination by remember { mutableStateOf<Pair<Double,Double>?>(null) }
     var points by remember { mutableStateOf(listOf<Pair<Double,Double>>()) }
     var lastTime by remember { mutableLongStateOf(0L) }
-    var lastLoc by remember { mutableStateOf<Location?>(null) }
+    var lastLoc by remember { mutableStateOf<Location?>(null) }\n    var stops by remember { mutableStateOf(listOf<StopPoint>()) }\n    var stoppedSeconds by remember { mutableLongStateOf(0L) }\n    var activeStopIndex by remember { mutableIntStateOf(-1) }
     LaunchedEffect(tab) { while(tab=="Mapa") {
         latestLocation?.let { l ->
             if(l.hasAccuracy() && l.accuracy<60) {
@@ -131,6 +132,20 @@ class MainActivity : ComponentActivity() {
             if(raw<260) {
                 speed=if(raw<2.0) 0.0 else raw
                 maxSpeed=max(maxSpeed,speed)
+                if(speed==0.0) {
+                    stoppedSeconds++
+                    if(stoppedSeconds>=10L) {
+                        if(activeStopIndex<0) {
+                            stops=stops+StopPoint(l.latitude,l.longitude,stoppedSeconds)
+                            activeStopIndex=stops.lastIndex
+                        } else if(activeStopIndex in stops.indices) {
+                            stops=stops.toMutableList().also { it[activeStopIndex]=it[activeStopIndex].copy(durationSeconds=stoppedSeconds) }
+                        }
+                    }
+                } else {
+                    stoppedSeconds=0L
+                    activeStopIndex=-1
+                }
                 if(lastLoc!=null && l.time!=lastTime) { val d=lastLoc!!.distanceTo(l).toDouble()/1000.0; if(d<0.15 && d>0.0002) distance+=d }
                 lastLoc=l; lastTime=l.time
                 currentPosition=Pair(l.latitude,l.longitude)
@@ -171,12 +186,12 @@ class MainActivity : ComponentActivity() {
                     "Medidor" -> PremiumDashboard(mode, { mode=it }, running, dialSpeed, unit, mainMax.coerceAtMost(dialMax), mainAvg, distance, seconds, edge, hud, {hud=!hud}, clockStyle, lightTheme) {
                         if(!running){
                             if(ContextCompat.checkSelfPermission(ctx,Manifest.permission.ACCESS_FINE_LOCATION)!=PackageManager.PERMISSION_GRANTED && ContextCompat.checkSelfPermission(ctx,Manifest.permission.ACCESS_COARSE_LOCATION)!=PackageManager.PERMISSION_GRANTED) ask()
-                            else { seconds=0L; distance=0.0; maxSpeed=0.0; speed=0.0; points=emptyList(); lastLoc=null; lastTime=0L; running=true; start() }
+                            else { seconds=0L; distance=0.0; maxSpeed=0.0; speed=0.0; points=emptyList(); stops=emptyList(); stoppedSeconds=0L; activeStopIndex=-1; lastLoc=null; lastTime=0L; running=true; start() }
                         } else {
                             running=false; stop(); speed=0.0
                             if(distance>0.001){
                                 val sdf=SimpleDateFormat("dd/MM/yyyy HH:mm",Locale.getDefault())
-                                trips=trips+Trip(sdf.format(Date()),mode,distance,avgKmh,maxSpeed,seconds,points.toList())
+                                trips=trips+Trip(sdf.format(Date()),mode,distance,avgKmh,maxSpeed,seconds,points.toList(),stops.toList())
                                 saveTrips(ctx,trips)
                             }
                         }
@@ -190,7 +205,7 @@ class MainActivity : ComponentActivity() {
                                 Icon(Icons.Filled.MyLocation,null,tint=Color.White,modifier=Modifier.size(15.dp)); Spacer(Modifier.width(4.dp)); Text("MI UBICACIÓN",fontSize=9.sp,fontWeight=FontWeight.Bold)
                             }
                         }
-                        Box(Modifier.weight(1f).fillMaxWidth().clip(RoundedCornerShape(22.dp)).border(1.dp,Color(0xFF24413B),RoundedCornerShape(22.dp)).background(Panel,RoundedCornerShape(22.dp)).padding(3.dp)){ LiveRouteMap(points,currentPosition,currentBearing,destination,{destination=it},Modifier.fillMaxSize().clip(RoundedCornerShape(19.dp))) }
+                        Box(Modifier.weight(1f).fillMaxWidth().clip(RoundedCornerShape(22.dp)).border(1.dp,Color(0xFF24413B),RoundedCornerShape(22.dp)).background(Panel,RoundedCornerShape(22.dp)).padding(3.dp)){ LiveRouteMap(points,currentPosition,currentBearing,destination,{destination=it},Modifier.fillMaxSize().clip(RoundedCornerShape(19.dp)),stops) }
                         Row(Modifier.fillMaxWidth().padding(top=10.dp),horizontalArrangement=Arrangement.spacedBy(8.dp)){
                             MetricCard("DISTANCIA","%.2f".format(distance),"km",Icons.Filled.Route,Gold,Modifier.weight(1f))
                             MetricCard("MÁXIMA","%.1f".format(maxSpeed),"km/h",Icons.Filled.TrendingUp,edge,Modifier.weight(1f))
@@ -205,7 +220,7 @@ class MainActivity : ComponentActivity() {
                                     Column(Modifier.weight(1f)){Text("DETALLES DEL VIAJE",color=Gold,fontWeight=FontWeight.Black,fontSize=14.sp);Text(detail.date,color=Muted,fontSize=11.sp)}
                                 }
                                 Box(Modifier.weight(1f).fillMaxWidth().clip(RoundedCornerShape(20.dp)).border(1.dp,Color(0xFF24413B),RoundedCornerShape(20.dp))){
-                                    LiveRouteMap(detail.route?:emptyList(),detail.route?.lastOrNull(),0f,null,{},Modifier.fillMaxSize().clip(RoundedCornerShape(20.dp)))
+                                    LiveRouteMap(detail.route?:emptyList(),detail.route?.lastOrNull(),0f,null,{},Modifier.fillMaxSize().clip(RoundedCornerShape(20.dp)),detail.stops)
                                 }
                                 Text(if(detail.route.isNullOrEmpty()) "Sin trayectoria GPS guardada" else "TRAYECTORIA DEL RECORRIDO",color=Gold,fontWeight=FontWeight.Bold,fontSize=11.sp,modifier=Modifier.padding(top=8.dp,bottom=6.dp))
                                 Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
@@ -503,7 +518,7 @@ fun SpeedGauge(speed:Double,unit:String,color:Color,mode:String,clockStyle:Strin
 }
 
 @Composable
-fun LiveRouteMap(points:List<Pair<Double,Double>>,current:Pair<Double,Double>?,bearing:Float,destination:Pair<Double,Double>?,onDestination:(Pair<Double,Double>?)->Unit,modifier:Modifier=Modifier){
+fun LiveRouteMap(points:List<Pair<Double,Double>>,current:Pair<Double,Double>?,bearing:Float,destination:Pair<Double,Double>?,onDestination:(Pair<Double,Double>?)->Unit,modifier:Modifier=Modifier,stops:List<StopPoint> = emptyList()){
     val ctx=LocalContext.current
     val map=remember {
         Configuration.getInstance().load(ctx,android.preference.PreferenceManager.getDefaultSharedPreferences(ctx))
@@ -531,6 +546,21 @@ fun LiveRouteMap(points:List<Pair<Double,Double>>,current:Pair<Double,Double>?,b
             if(points.isEmpty()) view.controller.setZoom(16.0)
             view.controller.animateTo(here)
         } else if(points.isEmpty()) { view.controller.setZoom(3.0); view.controller.setCenter(GeoPoint(20.0,0.0)) }
+        stops.forEachIndexed { index, stop ->
+            val stopPoint = GeoPoint(stop.latitude, stop.longitude)
+            view.overlays.add(Marker(view).apply {
+                position = stopPoint
+                title = "Parada ${index + 1}"
+                snippet = "Detenido ${stop.durationSeconds} segundos"
+                setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_BOTTOM)
+                setIcon(android.graphics.drawable.GradientDrawable().apply {
+                    shape = android.graphics.drawable.GradientDrawable.OVAL
+                    setColor(android.graphics.Color.rgb(255, 75, 75))
+                    setStroke(4, android.graphics.Color.WHITE)
+                    setSize(34, 34)
+                })
+            })
+        }
         if(destination!=null){
             val target=GeoPoint(destination.first,destination.second)
             view.overlays.add(Marker(view).apply{position=target;title="Destino marcado";setAnchor(Marker.ANCHOR_CENTER,Marker.ANCHOR_BOTTOM)})
