@@ -87,7 +87,7 @@ class MainActivity : ComponentActivity() {
         if(ContextCompat.checkSelfPermission(this,Manifest.permission.ACCESS_FINE_LOCATION)!=PackageManager.PERMISSION_GRANTED && ContextCompat.checkSelfPermission(this,Manifest.permission.ACCESS_COARSE_LOCATION)!=PackageManager.PERMISSION_GRANTED) { askLocation(); return }
         ContextCompat.startForegroundService(this,Intent(this,GpsTrackingService::class.java).setAction(GpsTrackingService.ACTION_START))
     }
-    private fun stopGps(){ stopService(Intent(this,GpsTrackingService::class.java)) }
+    private fun stopGps(){ startService(Intent(this,GpsTrackingService::class.java).setAction(GpsTrackingService.ACTION_STOP)) }
     override fun onDestroy(){ super.onDestroy() }
 }
 @Volatile private var latestLocation:Location?=null
@@ -127,41 +127,55 @@ class MainActivity : ComponentActivity() {
         }
         kotlinx.coroutines.delay(1000)
     } }
-    LaunchedEffect(running) { while(running) {
-        kotlinx.coroutines.delay(1000)
-        val l=latestLocation
-        if(l!=null && l.hasAccuracy() && l.accuracy<45) {
-            val raw=if(l.hasSpeed()) l.speed.toDouble()*3.6 else 0.0
-            val elapsedSeconds=if(lastTime>0L && l.time>lastTime) (l.time-lastTime).toDouble()/1000.0 else 0.0
-            val derivedKmh=if(lastLoc!=null && elapsedSeconds>0.0) lastLoc!!.distanceTo(l).toDouble()/elapsedSeconds*3.6 else 0.0
-            val measured=if(mode=="Caminar" && raw<2.0 && derivedKmh>1.0) derivedKmh else raw
-            if(measured<260) {
-                speed=if(measured<1.0) 0.0 else measured
-                maxSpeed=max(maxSpeed,speed)
-                if(speed==0.0) {
-                    stoppedSeconds++
-                    if(stoppedSeconds>=10L) {
-                        if(activeStopIndex<0) {
-                            stops=stops+StopPoint(l.latitude,l.longitude,stoppedSeconds)
-                            activeStopIndex=stops.lastIndex
-                        } else if(activeStopIndex in stops.indices) {
-                            stops=stops.toMutableList().also { it[activeStopIndex]=it[activeStopIndex].copy(durationSeconds=stoppedSeconds) }
+    LaunchedEffect(running) {
+        while(running) {
+            kotlinx.coroutines.delay(1000)
+            val l=latestLocation
+            if(l!=null && l.hasAccuracy() && l.accuracy<45f) {
+                // Procesar cada fix GPS una sola vez: evita sumar distancia/paradas con la misma lectura repetida.
+                if(l.time>lastTime) {
+                    val elapsedSeconds=if(lastTime>0L) ((l.time-lastTime).toDouble()/1000.0).coerceIn(0.1,5.0) else 0.0
+                    val rawKmh=if(l.hasSpeed() && l.speed.isFinite()) l.speed.toDouble()*3.6 else 0.0
+                    val deltaMeters=if(lastLoc!=null && elapsedSeconds>0.0) lastLoc!!.distanceTo(l).toDouble() else 0.0
+                    val derivedKmh=if(elapsedSeconds>0.0) deltaMeters/elapsedSeconds*3.6 else 0.0
+                    // Walking GPS speed is sometimes absent or rounded to zero; use displacement as fallback.
+                    val measured=if(mode=="Caminar" && rawKmh<2.0 && derivedKmh in 1.0..25.0) derivedKmh else rawKmh
+                    if(measured.isFinite() && measured in 0.0..260.0) {
+                        speed=if(measured<1.0) 0.0 else measured
+                        maxSpeed=max(maxSpeed,speed)
+                        if(speed<1.0) {
+                            stoppedSeconds+=(if(elapsedSeconds>0.0) elapsedSeconds.toLong().coerceAtLeast(1L) else 1L)
+                            if(stoppedSeconds>=10L) {
+                                if(activeStopIndex<0) {
+                                    stops=stops+StopPoint(l.latitude,l.longitude,stoppedSeconds)
+                                    activeStopIndex=stops.lastIndex
+                                } else if(activeStopIndex in stops.indices) {
+                                    stops=stops.toMutableList().also { it[activeStopIndex]=it[activeStopIndex].copy(durationSeconds=stoppedSeconds) }
+                                }
+                            }
+                        } else {
+                            stoppedSeconds=0L
+                            activeStopIndex=-1
                         }
+                        if(lastLoc!=null && deltaMeters in 0.5..150.0) distance+=deltaMeters/1000.0
+                        lastLoc=Location(l)
+                        lastTime=l.time
+                        currentPosition=Pair(l.latitude,l.longitude)
+                        if(l.hasBearing()) currentBearing=l.bearing
+                        points=(points+Pair(l.latitude,l.longitude)).takeLast(1500)
+                        if(alertEnabled && speed>=alert) (ctx.getSystemService(Context.VIBRATOR_SERVICE) as? Vibrator)?.vibrate(VibrationEffect.createOneShot(180,VibrationEffect.DEFAULT_AMPLITUDE))
+                    } else {
+                        lastTime=l.time
+                        lastLoc=Location(l)
                     }
-                } else {
-                    stoppedSeconds=0L
-                    activeStopIndex=-1
+                } else if(System.currentTimeMillis()-l.time>3500L) {
+                    // No fresh GPS fix: don't leave an old speed frozen on screen.
+                    speed=0.0
                 }
-                if(lastLoc!=null && l.time!=lastTime) { val d=lastLoc!!.distanceTo(l).toDouble()/1000.0; if(d<0.15 && d>0.0002) distance+=d }
-                lastLoc=l; lastTime=l.time
-                currentPosition=Pair(l.latitude,l.longitude)
-                if(l.hasBearing()) currentBearing=l.bearing
-                points=(points+Pair(l.latitude,l.longitude)).takeLast(1500)
-                if(alertEnabled && speed>=alert) (ctx.getSystemService(Context.VIBRATOR_SERVICE) as? Vibrator)?.vibrate(VibrationEffect.createOneShot(180,VibrationEffect.DEFAULT_AMPLITUDE))
             }
+            seconds++
         }
-        seconds++
-    } }
+    }
     val display=if(unit=="km/h") speed else speed*0.621371
     val mainMax=if(unit=="km/h") maxSpeed else maxSpeed*0.621371
     val avgKmh=if(seconds>0) distance*3600.0/seconds else 0.0
