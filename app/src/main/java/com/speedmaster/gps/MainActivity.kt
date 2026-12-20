@@ -131,9 +131,12 @@ class MainActivity : ComponentActivity() {
         kotlinx.coroutines.delay(1000)
         val l=latestLocation
         if(l!=null && l.hasAccuracy() && l.accuracy<45) {
-            val raw=l.speed.toDouble()*3.6
-            if(raw<260) {
-                speed=if(raw<2.0) 0.0 else raw
+            val raw=if(l.hasSpeed()) l.speed.toDouble()*3.6 else 0.0
+            val elapsedSeconds=if(lastTime>0L && l.time>lastTime) (l.time-lastTime).toDouble()/1000.0 else 0.0
+            val derivedKmh=if(lastLoc!=null && elapsedSeconds>0.0) lastLoc!!.distanceTo(l).toDouble()/elapsedSeconds*3.6 else 0.0
+            val measured=if(mode=="Caminar" && raw<2.0 && derivedKmh>1.0) derivedKmh else raw
+            if(measured<260) {
+                speed=if(measured<1.0) 0.0 else measured
                 maxSpeed=max(maxSpeed,speed)
                 if(speed==0.0) {
                     stoppedSeconds++
