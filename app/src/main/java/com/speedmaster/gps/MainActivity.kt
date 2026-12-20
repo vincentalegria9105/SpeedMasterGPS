@@ -138,12 +138,22 @@ class MainActivity : ComponentActivity() {
                     val rawKmh=if(l.hasSpeed() && l.speed.isFinite()) l.speed.toDouble()*3.6 else 0.0
                     val deltaMeters=if(lastLoc!=null && elapsedSeconds>0.0) lastLoc!!.distanceTo(l).toDouble() else 0.0
                     val derivedKmh=if(elapsedSeconds>0.0) deltaMeters/elapsedSeconds*3.6 else 0.0
-                    // Walking GPS speed is sometimes absent or rounded to zero; use displacement as fallback.
-                    val measured=if(mode=="Caminar" && rawKmh<2.0 && derivedKmh in 1.0..25.0) derivedKmh else rawKmh
+                    // GPS jitter can report false speed while the phone is stationary.
+                    // Trust GPS speed only when its accuracy is good; otherwise require real displacement.
+                    val speedAccuracyOk=Build.VERSION.SDK_INT<26 || !l.hasSpeedAccuracy() || l.speedAccuracyMetersPerSecond<=1.5f
+                    val displacementShowsMotion=lastLoc!=null && deltaMeters>=2.0 && derivedKmh>=2.0
+                    val stationaryFix=lastLoc!=null && deltaMeters<2.0 && (!speedAccuracyOk || rawKmh<3.0 || derivedKmh<2.0)
+                    val measured=when {
+                        stationaryFix -> 0.0
+                        mode=="Caminar" && (!l.hasSpeed() || rawKmh<2.0) && derivedKmh in 2.0..25.0 -> derivedKmh
+                        rawKmh>=2.0 && speedAccuracyOk && (displacementShowsMotion || rawKmh>=8.0 && deltaMeters>=1.0) -> rawKmh
+                        displacementShowsMotion && derivedKmh<=260.0 -> derivedKmh
+                        else -> 0.0
+                    }
                     if(measured.isFinite() && measured in 0.0..260.0) {
-                        speed=if(measured<1.0) 0.0 else measured
-                        maxSpeed=max(maxSpeed,speed)
-                        if(speed<1.0) {
+                        speed=if(measured<1.5) 0.0 else measured
+                        if(speed>0.0) maxSpeed=max(maxSpeed,speed)
+                        if(speed==0.0) {
                             stoppedSeconds+=(if(elapsedSeconds>0.0) elapsedSeconds.toLong().coerceAtLeast(1L) else 1L)
                             if(stoppedSeconds>=10L) {
                                 if(activeStopIndex<0) {
@@ -157,7 +167,8 @@ class MainActivity : ComponentActivity() {
                             stoppedSeconds=0L
                             activeStopIndex=-1
                         }
-                        if(lastLoc!=null && deltaMeters in 0.5..150.0) distance+=deltaMeters/1000.0
+                        // Ignore sub-2 m GPS drift so a stationary phone doesn't accumulate distance.
+                        if(lastLoc!=null && deltaMeters>=2.0 && deltaMeters<=150.0 && measured>0.0) distance+=deltaMeters/1000.0
                         lastLoc=Location(l)
                         lastTime=l.time
                         currentPosition=Pair(l.latitude,l.longitude)
