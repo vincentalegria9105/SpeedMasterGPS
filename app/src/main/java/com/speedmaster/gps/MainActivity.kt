@@ -2,6 +2,13 @@ package com.speedmaster.gps
 
 import android.Manifest
 import android.content.Context
+import android.content.Intent
+import android.app.Service
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.os.Build
+import android.os.IBinder
 import android.content.pm.PackageManager
 import android.location.Location
 import android.os.Bundle
@@ -72,20 +79,15 @@ private val Muted = Color(0xFF8B9A98)
 data class Trip(val date:String,val mode:String,val distance:Double,val avg:Double,val max:Double,val seconds:Long,val route:List<Pair<Double,Double>>?=null)
 
 class MainActivity : ComponentActivity() {
-    private lateinit var fused: FusedLocationProviderClient
-    private var locationCb: LocationCallback? = null
     private val permission = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { grants -> if (grants.values.any { it }) startGps() }
-    override fun onCreate(savedInstanceState:Bundle?) { super.onCreate(savedInstanceState); fused=LocationServices.getFusedLocationProviderClient(this); setContent { SpeedApp(this,::startGps,::stopGps,::askLocation) } }
+    override fun onCreate(savedInstanceState:Bundle?) { super.onCreate(savedInstanceState); setContent { SpeedApp(this,::startGps,::stopGps,::askLocation) } }
     private fun askLocation() { permission.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION,Manifest.permission.ACCESS_COARSE_LOCATION)) }
-    @Suppress("MissingPermission")
     private fun startGps() {
         if(ContextCompat.checkSelfPermission(this,Manifest.permission.ACCESS_FINE_LOCATION)!=PackageManager.PERMISSION_GRANTED && ContextCompat.checkSelfPermission(this,Manifest.permission.ACCESS_COARSE_LOCATION)!=PackageManager.PERMISSION_GRANTED) { askLocation(); return }
-        val req=LocationRequest.Builder(Priority.PRIORITY_HIGH_ACCURACY,1000).setMinUpdateIntervalMillis(500).build()
-        locationCb=object:LocationCallback(){ override fun onLocationResult(result:LocationResult){ result.lastLocation?.let { latestLocation=it } } }
-        fused.requestLocationUpdates(req,locationCb!!,Looper.getMainLooper())
+        ContextCompat.startForegroundService(this,Intent(this,GpsTrackingService::class.java).setAction(GpsTrackingService.ACTION_START))
     }
-    private fun stopGps(){ locationCb?.let { fused.removeLocationUpdates(it) }; locationCb=null }
-    override fun onDestroy(){ stopGps(); super.onDestroy() }
+    private fun stopGps(){ stopService(Intent(this,GpsTrackingService::class.java)) }
+    override fun onDestroy(){ super.onDestroy() }
 }
 @Volatile private var latestLocation:Location?=null
 
@@ -537,4 +539,52 @@ fun LiveRouteMap(points:List<Pair<Double,Double>>,current:Pair<Double,Double>?,b
         view.invalidate()
     })
     DisposableEffect(map){ map.onResume(); onDispose { map.onPause(); map.onDetach() } }
+}
+class GpsTrackingService : Service() {
+    private lateinit var fused: FusedLocationProviderClient
+    private var callback: LocationCallback? = null
+    override fun onCreate() {
+        super.onCreate()
+        fused = LocationServices.getFusedLocationProviderClient(this)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            getSystemService(NotificationManager::class.java).createNotificationChannel(
+                NotificationChannel(CHANNEL_ID, "Seguimiento GPS", NotificationManager.IMPORTANCE_LOW)
+            )
+        }
+        val notification = (if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) Notification.Builder(this, CHANNEL_ID) else Notification.Builder(this))
+            .setSmallIcon(android.R.drawable.ic_menu_mylocation)
+            .setContentTitle("SpeedMaster GPS está registrando")
+            .setContentText("Seguimiento GPS activo en segundo plano")
+            .setOngoing(true).setCategory(Notification.CATEGORY_SERVICE).build()
+        startForeground(NOTIFICATION_ID, notification)
+        beginUpdates()
+    }
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        if (intent?.action == ACTION_STOP) { stopSelf(); return START_NOT_STICKY }
+        if (callback == null) beginUpdates()
+        return START_STICKY
+    }
+    @Suppress("MissingPermission")
+    private fun beginUpdates() {
+        val fine = ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
+        val coarse = ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
+        if (!fine && !coarse) { stopSelf(); return }
+        val request = LocationRequest.Builder(Priority.PRIORITY_HIGH_ACCURACY, 1000L).setMinUpdateIntervalMillis(500L).build()
+        callback = object : LocationCallback() {
+            override fun onLocationResult(result: LocationResult) { result.lastLocation?.let { latestLocation = it } }
+        }
+        fused.requestLocationUpdates(request, callback!!, Looper.getMainLooper())
+    }
+    override fun onDestroy() {
+        callback?.let { fused.removeLocationUpdates(it) }
+        callback = null
+        super.onDestroy()
+    }
+    override fun onBind(intent: Intent?): IBinder? = null
+    companion object {
+        const val ACTION_START = "com.speedmaster.gps.START_TRACKING"
+        const val ACTION_STOP = "com.speedmaster.gps.STOP_TRACKING"
+        private const val CHANNEL_ID = "speedmaster_gps_tracking"
+        private const val NOTIFICATION_ID = 7312
+    }
 }
