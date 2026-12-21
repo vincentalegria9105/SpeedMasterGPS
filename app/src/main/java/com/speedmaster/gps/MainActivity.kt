@@ -410,10 +410,11 @@ fun PremiumDashboard(
                 Text("VELOCÍMETRO",color=if(lightTheme) Color(0xFF10191A) else Color.White,fontSize=20.sp,fontWeight=FontWeight.Black,letterSpacing=1.5.sp)
                 Text(if(running) "MEDICIÓN EN TIEMPO REAL" else "LISTO PARA SALIR",color=if(lightTheme) Color(0xFF53625F) else Muted,fontSize=12.sp,fontWeight=FontWeight.Bold,letterSpacing=1.sp)
             }
-            Row(Modifier.background(if(lightTheme) Color(0xFFE1E8E5) else Color(0xFF050707),RoundedCornerShape(14.dp)).padding(3.dp)){
+            Row(horizontalArrangement=Arrangement.spacedBy(5.dp),verticalAlignment=Alignment.CenterVertically){
                 listOf("Carro","Bicicleta","Caminar").forEach { m ->
-                    Box(Modifier.background(if(mode==m) Color(0xFF09271D) else Color.Transparent,RoundedCornerShape(10.dp)).clickable{onMode(m)}.padding(horizontal=10.dp,vertical=9.dp)){
-                        Text(when(m){"Carro"->"AUTO";"Bicicleta"->"BIKE";else->"PIE"},color=if(mode==m) Green else Muted,fontSize=9.sp,fontWeight=FontWeight.Black,letterSpacing=.5.sp)
+                    val selected=mode==m
+                    Box(Modifier.weight(1f).shadow(if(selected) 5.dp else 0.dp,RoundedCornerShape(11.dp)).background(if(selected) Color(0xFF17352F) else Color(0xFF101416),RoundedCornerShape(11.dp)).border(1.dp,if(selected) Gold.copy(alpha=.8f) else Color(0xFF394247),RoundedCornerShape(11.dp)).clickable{onMode(m)}.padding(horizontal=7.dp,vertical=11.dp),contentAlignment=Alignment.Center){
+                        Text(when(m){"Carro"->"AUTO";"Bicicleta"->"BIKE";else->"PIE"},color=if(selected) Gold else Color(0xFFB8C1C4),fontSize=10.sp,fontWeight=FontWeight.Black,letterSpacing=.5.sp)
                     }
                 }
             }
@@ -422,7 +423,7 @@ fun PremiumDashboard(
             if(clockStyle!="Digital") Canvas(Modifier.fillMaxSize()){
                 val r=minOf(size.width,size.height)*.47f
                 drawCircle(Color(0xFF000000),radius=r,center=Offset(size.width/2,size.height/2))
-                if(clockStyle=="Sport") drawCircle(glow.copy(alpha=.045f),radius=r*.92f,center=Offset(size.width/2,size.height/2))
+                if(clockStyle=="Sport") drawCircle(Color(0xFF9BA8AA).copy(alpha=.055f),radius=r*.92f,center=Offset(size.width/2,size.height/2))
                 drawCircle(if(clockStyle=="Minimal") Color(0xFF202725) else Color(0xFF101817),radius=r,center=Offset(size.width/2,size.height/2),style=Stroke(width=if(clockStyle=="Minimal") .7f else 1.2f))
             }
             Column(Modifier.fillMaxSize(),horizontalAlignment=Alignment.CenterHorizontally){
@@ -439,9 +440,9 @@ fun PremiumDashboard(
             }
         }
         Row(Modifier.fillMaxWidth().padding(top=8.dp,bottom=8.dp),verticalAlignment=Alignment.CenterVertically){
-            Column(Modifier.weight(1f)){
-                Text("TIEMPO DE VIAJE",color=Muted,fontSize=11.sp,letterSpacing=1.1.sp,fontWeight=FontWeight.Black)
-                Text("%02d:%02d:%02d".format(seconds/3600,(seconds/60)%60,seconds%60),color=if(lightTheme) Color(0xFF10191A) else Color.White,fontSize=23.sp,fontWeight=FontWeight.Black)
+            Column(Modifier.weight(1f).shadow(9.dp,RoundedCornerShape(15.dp)).background(if(lightTheme) Color(0xFFE5E9E9) else Color(0xFF101416),RoundedCornerShape(15.dp)).border(1.dp,if(lightTheme) Color(0xFFB9C3C5) else Color(0xFF3A454A),RoundedCornerShape(15.dp)).padding(horizontal=12.dp,vertical=10.dp)){
+                Text("TIEMPO DE VIAJE",color=if(lightTheme) Color(0xFF536168) else Color(0xFF9BA7AB),fontSize=10.sp,letterSpacing=1.1.sp,fontWeight=FontWeight.Black)
+                Text("%02d:%02d:%02d".format(seconds/3600,(seconds/60)%60,seconds%60),color=if(lightTheme) Color(0xFF10191A) else Color(0xFFF1F4F5),fontSize=23.sp,fontWeight=FontWeight.Black)
             }
             OutlinedButton(onClick=onHud,shape=RoundedCornerShape(13.dp),contentPadding=PaddingValues(horizontal=12.dp,vertical=10.dp),border=androidx.compose.foundation.BorderStroke(1.dp,if(hud) Color(0xFF6AAEFF) else Color(0xFF354A56))){
                 Icon(Icons.Filled.Navigation,null,tint=Color(0xFF78B6FF),modifier=Modifier.size(15.dp)); Spacer(Modifier.width(4.dp)); Text(if(hud) "HUD ACTIVO" else "HUD",color=Color(0xFF8DBBFF),fontSize=9.sp,fontWeight=FontWeight.Bold)
@@ -456,7 +457,7 @@ fun PremiumDashboard(
 
 @Composable
 fun StatPillar(label:String,value:String,unit:String,icon:androidx.compose.ui.graphics.vector.ImageVector,accent:Color,modifier:Modifier=Modifier){
-    Column(modifier.shadow(9.dp,RoundedCornerShape(15.dp)).background(Color(0xFF080E0D),RoundedCornerShape(15.dp)).border(1.dp,Color(0xFF29443A),RoundedCornerShape(15.dp)).padding(horizontal=10.dp,vertical=11.dp)){
+    Column(modifier.shadow(9.dp,RoundedCornerShape(15.dp)).background(Color(0xFF101416),RoundedCornerShape(15.dp)).border(1.dp,Color(0xFF394247),RoundedCornerShape(15.dp)).padding(horizontal=10.dp,vertical=11.dp)){
         Row(verticalAlignment=Alignment.CenterVertically){ Icon(icon,null,tint=accent,modifier=Modifier.size(12.dp)); Spacer(Modifier.width(4.dp)); Text(label,color=Muted,fontSize=11.sp,fontWeight=FontWeight.Black,letterSpacing=.6.sp) }
         Spacer(Modifier.height(7.dp))
         Row(verticalAlignment=Alignment.Bottom){ Text(value,color=Color.White,fontSize=21.sp,fontWeight=FontWeight.Black,maxLines=1); Spacer(Modifier.width(3.dp)); Text(unit,color=accent,fontSize=11.sp,fontWeight=FontWeight.Black) }
@@ -471,7 +472,7 @@ private fun saveTrips(c:Context,t:List<Trip>){ c.getSharedPreferences("speedmast
 
 @Composable
 fun MetricCard(label:String,value:String,unit:String,icon:androidx.compose.ui.graphics.vector.ImageVector,accent:Color,modifier:Modifier=Modifier){
-    Column(modifier.shadow(10.dp,RoundedCornerShape(15.dp)).background(Color(0xFF0B1113),RoundedCornerShape(15.dp)).border(1.dp,Color(0xFF35534B),RoundedCornerShape(15.dp)).padding(horizontal=11.dp,vertical=13.dp),horizontalAlignment=Alignment.Start){
+    Column(modifier.shadow(10.dp,RoundedCornerShape(15.dp)).background(Color(0xFF101416),RoundedCornerShape(15.dp)).border(1.dp,Color(0xFF394247),RoundedCornerShape(15.dp)).padding(horizontal=11.dp,vertical=13.dp),horizontalAlignment=Alignment.Start){
         Row(verticalAlignment=Alignment.CenterVertically){
             Icon(icon,null,tint=accent,modifier=Modifier.size(14.dp))
             Spacer(Modifier.width(5.dp))
@@ -555,7 +556,7 @@ fun SpeedGauge(speed:Double,unit:String,color:Color,mode:String,clockStyle:Strin
         if(clockStyle!="Digital") Canvas(Modifier.fillMaxSize()){
             val side=minOf(size.width,size.height)*.96f
             val cx=size.width/2f; val cy=size.height/2f
-            val radius=side*.405f; val stroke=side*.024f
+            val radius=side*.49f; val stroke=side*.024f
             val start=135f; val sweep=270f
             val progress=(animatedSpeed/dialMax).coerceIn(0f,1f)
             val ringSize=androidx.compose.ui.geometry.Size(radius*2,radius*2)
