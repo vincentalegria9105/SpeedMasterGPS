@@ -154,7 +154,7 @@ private val pendingLocations = ConcurrentLinkedQueue<Location>()
     } }
     LaunchedEffect(running) {
         while(running) {
-            kotlinx.coroutines.delay(500)
+            kotlinx.coroutines.delay(1000)
             // Drain every GPS fix in timestamp order. Do not collapse several fixes into lastLocation.
             val batch=mutableListOf<Location>()
             while(true) { val fix=pendingLocations.poll() ?: break; batch.add(fix) }
