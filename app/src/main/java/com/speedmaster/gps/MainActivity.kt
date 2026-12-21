@@ -178,6 +178,7 @@ private val pendingLocations = ConcurrentLinkedQueue<Location>()
                 val rawKmh=if(l.hasSpeed() && l.speed.isFinite() && l.speed>=0f) l.speed.toDouble()*3.6 else Double.NaN
                 val speedAcc=if(Build.VERSION.SDK_INT>=26 && l.hasSpeedAccuracy()) l.speedAccuracyMetersPerSecond.toDouble()*3.6 else Double.POSITIVE_INFINITY
                 val modeLimit=when(mode) { "Caminar" -> 12.0; "Bicicleta" -> 85.0; else -> 260.0 }
+                val minMovement=when(mode) { "Caminar" -> 0.12; "Bicicleta" -> 0.25; else -> 0.35 }
                 val segmentPlausible=delta>=minMovement && elapsed in 0.25..5.0 && segmentKmh<=modeLimit && l.accuracy<=25f
                 val gpsPlausible=rawKmh.isFinite() && rawKmh<=modeLimit && (speedAcc<=9.0 || speedAcc==Double.POSITIVE_INFINITY && l.accuracy<=12f)
                 // Prefer the fused GPS speed when its reported uncertainty is good; otherwise use
@@ -188,7 +189,6 @@ private val pendingLocations = ConcurrentLinkedQueue<Location>()
                     gpsPlausible -> rawKmh
                     else -> Double.NaN
                 }
-                val minMovement=when(mode) { "Caminar" -> 0.12; "Bicicleta" -> 0.25; else -> 0.35 }
                 val likelyStopped=previous!=null && elapsed in 0.25..5.0 &&
                     delta < minMovement && (!rawKmh.isFinite() || rawKmh<1.2 || speedAcc>7.0)
                 if(likelyStopped) measured=0.0
