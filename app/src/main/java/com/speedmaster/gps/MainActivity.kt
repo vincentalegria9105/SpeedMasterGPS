@@ -70,6 +70,7 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import kotlin.math.max
+import java.util.concurrent.ConcurrentLinkedQueue
 
 private val Black = Color(0xFF000000)
 private val Panel = Color(0xFF050707)
@@ -94,6 +95,7 @@ class MainActivity : ComponentActivity() {
     override fun onDestroy(){ super.onDestroy() }
 }
 @Volatile private var latestLocation:Location?=null
+private val pendingLocations = ConcurrentLinkedQueue<Location>()
 @Volatile private var permissionResultGranted=false
 @Volatile private var permissionResultReady=false
 
@@ -132,7 +134,7 @@ class MainActivity : ComponentActivity() {
                 if(waitingForPermissionStart && permissionResultGranted) {
                     seconds=0L; distance=0.0; maxSpeed=0.0; speed=0.0
                     points=emptyList(); stops=emptyList(); stoppedSeconds=0L; activeStopIndex=-1
-                    lastLoc=null; lastTime=0L; recentFixes=emptyList(); latestLocation=null
+                    lastLoc=null; lastTime=0L; recentFixes=emptyList(); latestLocation=null; pendingLocations.clear()
                     running=true
                     start()
                 }
@@ -152,69 +154,75 @@ class MainActivity : ComponentActivity() {
     } }
     LaunchedEffect(running) {
         while(running) {
-            kotlinx.coroutines.delay(1000)
-            val l=latestLocation
-            if(l!=null && l.hasAccuracy() && l.accuracy<60f) {
-                // Procesar cada fix GPS una sola vez: evita sumar distancia/paradas con la misma lectura repetida.
-                if(l.time>lastTime) {
-                    val elapsedSeconds=if(lastTime>0L) ((l.time-lastTime).toDouble()/1000.0).coerceIn(0.1,5.0) else 0.0
-                    val rawKmh=if(l.hasSpeed() && l.speed.isFinite()) l.speed.toDouble()*3.6 else 0.0
-                    val deltaMeters=if(lastLoc!=null && elapsedSeconds>0.0) lastLoc!!.distanceTo(l).toDouble() else 0.0
-                    // Use a short GPS window to reject random coordinate drift while stationary.
-                    // A single noisy fix must not make the speedometer jump.
-                    recentFixes=(recentFixes.filter { l.time-it.time<=7000L }+Location(l)).takeLast(8)
-                    val windowStart=recentFixes.firstOrNull()
-                    val windowSeconds=if(windowStart!=null && l.time>windowStart.time) (l.time-windowStart.time)/1000.0 else 0.0
-                    val windowMeters=if(windowStart!=null && windowSeconds>=3.0) windowStart.distanceTo(l).toDouble() else 0.0
-                    val windowKmh=if(windowSeconds>=3.0) windowMeters/windowSeconds*3.6 else 0.0
-                    val speedAccuracyOk=Build.VERSION.SDK_INT<26 || !l.hasSpeedAccuracy() || l.speedAccuracyMetersPerSecond<=1.0f
-                    val movementThreshold=if(mode=="Caminar") 1.5 else 3.0
-                    val stationaryThreshold=if(mode=="Caminar") 1.2 else 3.0
-                    val enoughWindowMotion=windowSeconds>=3.0 && windowMeters>=movementThreshold
-                    val stationaryWindow=windowSeconds>=3.0 && windowMeters<stationaryThreshold
-                    val measured=when {
-                        stationaryWindow -> 0.0
-                        enoughWindowMotion && windowKmh in 1.0..260.0 -> windowKmh
-                        speedAccuracyOk && rawKmh>=2.5 && deltaMeters>=1.0 -> rawKmh
-                        mode=="Caminar" && enoughWindowMotion && windowKmh in 1.0..25.0 -> windowKmh
-                        else -> 0.0
-                    }
-                    if(measured.isFinite() && measured in 0.0..260.0) {
-                        speed=if(measured<1.5) 0.0 else measured
+            kotlinx.coroutines.delay(500)
+            // Drain every GPS fix in timestamp order. Do not collapse several fixes into lastLocation.
+            val batch=mutableListOf<Location>()
+            while(true) { val fix=pendingLocations.poll() ?: break; batch.add(fix) }
+            for(l in batch.sortedBy { it.time }) {
+                if(!l.hasAccuracy() || l.accuracy>35f || l.time<=lastTime) continue
+                val now=System.currentTimeMillis()
+                if(now-l.time>10000L) continue
+                val elapsed=if(lastTime>0L) (l.time-lastTime).toDouble()/1000.0 else 0.0
+                val previous=lastLoc
+                val delta=if(previous!=null && elapsed in 0.25..5.0) previous.distanceTo(l).toDouble() else 0.0
+                val segmentKmh=if(elapsed>0.0) delta/elapsed*3.6 else 0.0
+                val rawKmh=if(l.hasSpeed() && l.speed.isFinite() && l.speed>=0f) l.speed.toDouble()*3.6 else Double.NaN
+                val speedAcc=if(Build.VERSION.SDK_INT>=26 && l.hasSpeedAccuracy()) l.speedAccuracyMetersPerSecond.toDouble()*3.6 else Double.POSITIVE_INFINITY
+                val modeLimit=when(mode) { "Caminar" -> 12.0; "Bicicleta" -> 85.0; else -> 260.0 }
+                val segmentPlausible=delta>0.0 && elapsed>0.0 && segmentKmh<=modeLimit && l.accuracy<=25f
+                val gpsPlausible=rawKmh.isFinite() && rawKmh<=modeLimit && (speedAcc<=9.0 || speedAcc==Double.POSITIVE_INFINITY && l.accuracy<=12f)
+                // Prefer the fused GPS speed when its reported uncertainty is good; otherwise use
+                // the distance/time estimate from consecutive fixes, never a 7-second rolling window.
+                var measured=when {
+                    gpsPlausible && speedAcc<=5.4 -> rawKmh
+                    segmentPlausible -> segmentKmh
+                    gpsPlausible -> rawKmh
+                    else -> Double.NaN
+                }
+                val minMovement=if(mode=="Caminar") 0.35 else 0.65
+                val likelyStopped=previous!=null && elapsed in 0.25..5.0 &&
+                    delta < minMovement && (!rawKmh.isFinite() || rawKmh<2.2 || speedAcc>7.0)
+                if(likelyStopped) measured=0.0
+                if(measured.isFinite() && measured in 0.0..modeLimit) {
+                    // Reject isolated spikes using a mode-aware acceleration envelope.
+                    val accelerationLimit=when(mode) { "Caminar" -> 13.0; "Bicicleta" -> 28.0; else -> 55.0 }
+                    val allowedRise=if(elapsed>0.0) accelerationLimit*elapsed.coerceAtMost(2.0) else modeLimit
+                    val candidate=if(speed>0.8 && measured>speed+allowedRise) Double.NaN else measured
+                    if(candidate.isFinite()) {
+                        val nextSpeed=when {
+                            candidate==0.0 -> 0.0
+                            speed<=0.8 -> candidate.coerceAtMost(if(mode=="Caminar") 9.0 else if(mode=="Bicicleta") 35.0 else 80.0)
+                            else -> speed*0.35+candidate*0.65
+                        }
+                        speed=if(nextSpeed<1.0) 0.0 else nextSpeed
                         if(speed>0.0) maxSpeed=max(maxSpeed,speed)
                         if(speed==0.0) {
-                            stoppedSeconds+=(if(elapsedSeconds>0.0) elapsedSeconds.toLong().coerceAtLeast(1L) else 1L)
+                            stoppedSeconds+=(if(elapsed>0.0) elapsed.toLong().coerceAtLeast(1L) else 1L)
                             if(stoppedSeconds>=10L) {
-                                if(activeStopIndex<0) {
-                                    stops=stops+StopPoint(l.latitude,l.longitude,stoppedSeconds)
-                                    activeStopIndex=stops.lastIndex
-                                } else if(activeStopIndex in stops.indices) {
-                                    stops=stops.toMutableList().also { it[activeStopIndex]=it[activeStopIndex].copy(durationSeconds=stoppedSeconds) }
-                                }
+                                if(activeStopIndex<0) { stops=stops+StopPoint(l.latitude,l.longitude,stoppedSeconds); activeStopIndex=stops.lastIndex }
+                                else if(activeStopIndex in stops.indices) stops=stops.toMutableList().also { it[activeStopIndex]=it[activeStopIndex].copy(durationSeconds=stoppedSeconds) }
                             }
-                        } else {
-                            stoppedSeconds=0L
-                            activeStopIndex=-1
-                        }
-                        // Ignore sub-2 m GPS drift so a stationary phone doesn't accumulate distance.
-                        val minSegmentMeters=if(mode=="Caminar") 0.5 else 1.0
-                        val maxSegmentMeters=if(mode=="Caminar") 60.0 else 150.0
-                        if(lastLoc!=null && deltaMeters>=minSegmentMeters && deltaMeters<=maxSegmentMeters && measured>0.0) distance+=deltaMeters/1000.0
+                        } else { stoppedSeconds=0L; activeStopIndex=-1 }
+                        val maxSegment=when(mode) { "Caminar" -> 35.0; "Bicicleta" -> 100.0; else -> 180.0 }
+                        if(previous!=null && elapsed in 0.25..5.0 && delta>=minMovement && delta<=maxSegment && segmentKmh<=modeLimit && l.accuracy<=25f) {
+                            distance+=delta/1000.0
+                            points=(points+Pair(l.latitude,l.longitude)).takeLast(5000)
+                        } else if(points.isEmpty()) points=listOf(Pair(l.latitude,l.longitude))
                         lastLoc=Location(l)
                         lastTime=l.time
                         currentPosition=Pair(l.latitude,l.longitude)
                         if(l.hasBearing()) currentBearing=l.bearing
-                        points=(points+Pair(l.latitude,l.longitude)).takeLast(1500)
                         if(alertEnabled && speed>=alert) (ctx.getSystemService(Context.VIBRATOR_SERVICE) as? Vibrator)?.vibrate(VibrationEffect.createOneShot(180,VibrationEffect.DEFAULT_AMPLITUDE))
                     } else {
-                        lastTime=l.time
-                        lastLoc=Location(l)
+                        // A rejected spike must not poison the next distance/time calculation.
+                        lastLoc=Location(l); lastTime=l.time
                     }
-                } else if(System.currentTimeMillis()-l.time>3500L) {
-                    // No fresh GPS fix: don't leave an old speed frozen on screen.
-                    speed=0.0
+                } else {
+                    lastLoc=Location(l); lastTime=l.time
                 }
             }
+            val newest=latestLocation
+            if(newest!=null && System.currentTimeMillis()-newest.time>3500L) speed=0.0
             seconds++
         }
     }
@@ -664,7 +672,7 @@ class GpsTrackingService : Service() {
         if (!fine && !coarse) { stopSelf(); return }
         val request = LocationRequest.Builder(Priority.PRIORITY_HIGH_ACCURACY, 1000L).setMinUpdateIntervalMillis(500L).build()
         callback = object : LocationCallback() {
-            override fun onLocationResult(result: LocationResult) { (result.lastLocation ?: result.locations.lastOrNull())?.let { latestLocation = Location(it) } }
+            override fun onLocationResult(result: LocationResult) { result.locations.forEach { fix -> val copy=Location(fix); latestLocation=copy; pendingLocations.offer(copy) } }
         }
         fused.requestLocationUpdates(request, callback!!, Looper.getMainLooper())
     }
