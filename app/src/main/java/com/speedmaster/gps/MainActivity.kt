@@ -40,6 +40,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Brush
@@ -436,7 +437,7 @@ fun PremiumDashboard(
                     Text(if(running) "● SEÑAL GPS ACTIVA" else "○ GPS EN ESPERA",color=if(running) glow else Muted,fontSize=11.sp,fontWeight=FontWeight.Black,letterSpacing=.8.sp)
                     Text(if(speed>=130) "¡VELOCIDAD ALTA!" else "GPS SPEED",color=if(speed>=130) Color(0xFFFF263D) else Muted,fontSize=11.sp,fontWeight=FontWeight.Black,letterSpacing=1.sp)
                 }
-                Box(Modifier.weight(1f).fillMaxWidth(),contentAlignment=Alignment.Center){ SpeedGauge(speed,unit,glow,mode,clockStyle,lightTheme,latestLocation?.takeIf { it.hasAltitude() }?.altitude ?: 0.0,Modifier.fillMaxSize()) }
+                Box(Modifier.weight(1f).fillMaxWidth(),contentAlignment=Alignment.Center){ SpeedGauge(speed,unit,glow,mode,clockStyle,lightTheme,latestLocation?.takeIf { it.hasAltitude() }?.altitude,Modifier.fillMaxSize()) }
                 Row(Modifier.fillMaxWidth().padding(horizontal=2.dp,vertical=5.dp),horizontalArrangement=Arrangement.spacedBy(8.dp)){
                     StatPillar("MEDIA","%.1f".format(average),unit,Icons.Filled.ShowChart,Color(0xFF56D8FF),Modifier.weight(1f))
                     StatPillar("MÁXIMA","%.0f".format(maxSpeed),unit,Icons.Filled.TrendingUp,Gold,Modifier.weight(1f))
@@ -552,7 +553,7 @@ fun CasioDigits(value:Int,color:Color,modifier:Modifier=Modifier){
 }
 
 @Composable
-fun SpeedGauge(speed:Double,unit:String,color:Color,mode:String,clockStyle:String,lightTheme:Boolean,altitude:Double,modifier:Modifier=Modifier){
+fun SpeedGauge(speed:Double,unit:String,color:Color,mode:String,clockStyle:String,lightTheme:Boolean,altitude:Double?,modifier:Modifier=Modifier){
     val dialMaxKmh=when(mode) { "Bicicleta" -> 100f; "Caminar" -> 35f; else -> 220f }
     val dialMax=if(unit=="km/h") dialMaxKmh else dialMaxKmh*0.621371f
     val animatedSpeed by androidx.compose.animation.core.animateFloatAsState(targetValue=speed.toFloat().coerceIn(0f,dialMax),animationSpec=tween(380),label="speed")
@@ -632,12 +633,12 @@ fun SpeedGauge(speed:Double,unit:String,color:Color,mode:String,clockStyle:Strin
         Row(Modifier.fillMaxWidth().align(Alignment.TopCenter).padding(horizontal=12.dp,vertical=8.dp),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.Top){
             Column(horizontalAlignment=Alignment.Start){
                 Text("ALTITUD",color=Color(0xFF9BA7AB),fontSize=10.sp,fontWeight=FontWeight.Bold,letterSpacing=1.sp)
-                Text(if(altitude.isFinite()) "%.1f".format(altitude) else "--",color=Color(0xFFF0F2F3),fontSize=22.sp,fontWeight=FontWeight.Bold)
+                Text(if(altitude!=null && altitude.isFinite()) "%.1f".format(altitude) else "--",color=Color(0xFFF0F2F3),fontSize=22.sp,fontWeight=FontWeight.Bold)
                 Text("m",color=Color(0xFF9BA7AB),fontSize=11.sp)
             }
             Column(horizontalAlignment=Alignment.CenterHorizontally){
                 Box(Modifier.size(42.dp).background(Color(0xFF080A0B),CircleShape).border(1.dp,Color(0xFF596268),CircleShape),contentAlignment=Alignment.Center){
-                    Icon(Icons.Filled.Explore,contentDescription="Brújula",tint=Color(0xFFE1E5E7),modifier=Modifier.size(26.dp))
+                    Icon(Icons.Filled.Explore,contentDescription="Brújula",tint=Color(0xFFE1E5E7),modifier=Modifier.size(26.dp).rotate(-heading))
                 }
                 Text("${heading.toInt()}°",color=Color(0xFFB8C1C4),fontSize=9.sp,fontWeight=FontWeight.Bold)
             }
