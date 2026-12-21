@@ -658,7 +658,7 @@ fun SpeedGauge(speed:Double,unit:String,color:Color,mode:String,clockStyle:Strin
             Spacer(Modifier.height(18.dp))
             Icon(when(mode) { "Bicicleta" -> Icons.Filled.PedalBike; "Caminar" -> Icons.Filled.DirectionsWalk; else -> Icons.Filled.DirectionsCar },contentDescription=mode,tint=Color(0xFFB9C2C5),modifier=Modifier.size(30.dp))
         }
-        Row(Modifier.fillMaxWidth().align(Alignment.TopCenter).padding(start=4.dp,end=18.dp,top=8.dp,bottom=8.dp),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.Top){
+        Row(Modifier.fillMaxWidth().align(Alignment.TopCenter).padding(start=0.dp,end=2.dp,top=8.dp,bottom=8.dp),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.Top){
             Column(horizontalAlignment=Alignment.Start){
                 Text("ALTITUD",color=Color(0xFF9BA7AB),fontSize=10.sp,fontWeight=FontWeight.Bold,letterSpacing=1.sp)
                 Text(if(altitude!=null && altitude.isFinite()) "%.1f".format(altitude) else "--",color=Color(0xFFF0F2F3),fontSize=22.sp,fontWeight=FontWeight.Bold)
