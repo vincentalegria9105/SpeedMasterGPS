@@ -599,6 +599,9 @@ fun SpeedGauge(speed:Double,unit:String,color:Color,mode:String,clockStyle:Strin
             val side=minOf(size.width,size.height)*.96f
             val cx=size.width/2f; val cy=size.height/2f
             val radius=side*.49f; val stroke=side*.024f
+            // Disco exterior y centro hundido para reproducir la referencia circular.
+            drawCircle(if(lightTheme) Color(0xFF111719) else Color(0xFF030405),radius=side*.49f,center=Offset(cx,cy))
+            drawCircle(if(lightTheme) Color(0xFF252A2C) else Color(0xFF111315),radius=radius*.515f,center=Offset(cx,cy))
             val start=135f; val sweep=270f
             val progress=(animatedSpeed/dialMax).coerceIn(0f,1f)
             val ringSize=androidx.compose.ui.geometry.Size(radius*2,radius*2)
