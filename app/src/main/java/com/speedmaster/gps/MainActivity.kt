@@ -61,6 +61,8 @@ import android.hardware.SensorManager
 import androidx.compose.runtime.DisposableEffect
 import org.osmdroid.config.Configuration
 import org.osmdroid.tileprovider.tilesource.TileSourceFactory
+import org.osmdroid.tileprovider.tilesource.OnlineTileSourceBase
+import org.osmdroid.util.MapTileIndex
 import org.osmdroid.util.GeoPoint
 import org.osmdroid.views.MapView
 import org.osmdroid.views.overlay.CopyrightOverlay
@@ -608,7 +610,7 @@ fun SpeedGauge(speed:Double,unit:String,color:Color,mode:String,clockStyle:Strin
             val base=if(lightTheme) Color(0xFF8C9A96) else Color(0xFF18201E)
             val spectrumColors=listOf(Color(0xFF00D98B),Color(0xFFFF4FA3),Color(0xFF9B59E8),Color(0xFF55D9F2),Color(0xFF2563EB),Color(0xFFFF8A24),Color(0xFFFF3030))
             val segmentSweep=sweep/spectrumColors.size
-            val spectrumWidth=stroke*if(clockStyle=="Sport") 6.5f else 4.5f
+            val spectrumWidth=stroke*if(clockStyle=="Sport") 3.0f else 2.4f
             spectrumColors.forEachIndexed { index, segmentColor ->
                 val segmentStart=start+index*segmentSweep
                 drawArc(segmentColor,segmentStart,segmentSweep+.35f,false,Offset(cx-radius,cy-radius),ringSize,style=Stroke(spectrumWidth,cap=StrokeCap.Round))
@@ -623,10 +625,10 @@ fun SpeedGauge(speed:Double,unit:String,color:Color,mode:String,clockStyle:Strin
                 val p2=Offset(cx+kotlin.math.cos(a).toFloat()*(radius-if(major) side*.085f else side*.045f),cy+kotlin.math.sin(a).toFloat()*(radius-if(major) side*.085f else side*.045f))
                 drawLine(if(major) (if(lightTheme) Color(0xFF17211F) else Color(0xFFD6E2DF)) else (if(lightTheme) Color(0xFF75827F) else Color(0xFF52615F)),p1,p2,if(major) 2.7f else 1.2f)
             }
-            val labelPaint=android.graphics.Paint().apply{isAntiAlias=true;textAlign=android.graphics.Paint.Align.CENTER;textSize=side*.045f;typeface=android.graphics.Typeface.create(android.graphics.Typeface.DEFAULT,android.graphics.Typeface.BOLD);setColor(if(lightTheme) android.graphics.Color.rgb(24,35,32) else android.graphics.Color.rgb(205,218,214))}
+            val labelPaint=android.graphics.Paint().apply{isAntiAlias=true;textAlign=android.graphics.Paint.Align.CENTER;textSize=side*.057f;typeface=android.graphics.Typeface.create(android.graphics.Typeface.DEFAULT,android.graphics.Typeface.BOLD);setColor(if(lightTheme) android.graphics.Color.rgb(245,248,247) else android.graphics.Color.rgb(245,248,247));setShadowLayer(3f,0f,1f,android.graphics.Color.BLACK)}
             val native=drawContext.canvas.nativeCanvas
             val labelStep=if(dialMaxKmh==220f) (if(unit=="km/h") 20 else 10) else if(dialMaxKmh==100f) (if(unit=="km/h") 10 else 5) else (if(unit=="km/h") 5 else 2)
-            val labelRadius=radius-side*.065f
+            val labelRadius=radius-side*.145f
             val labels=if(clockStyle=="Minimal") listOf(0,dialMax.toInt()/2,dialMax.toInt()) else (0..(dialMax.toInt()/labelStep)).map{it*labelStep}
             labels.forEach { value ->
                 val la=Math.toRadians((start+sweep*(value/dialMax)).toDouble())
@@ -663,13 +665,27 @@ fun SpeedGauge(speed:Double,unit:String,color:Color,mode:String,clockStyle:Strin
                 Text("m",color=Color(0xFF9BA7AB),fontSize=11.sp)
             }
             Column(horizontalAlignment=Alignment.CenterHorizontally){
-                Box(Modifier.size(42.dp).background(Color(0xFF080A0B),CircleShape).border(1.dp,Color(0xFF596268),CircleShape),contentAlignment=Alignment.Center){
-                    Icon(Icons.Filled.Explore,contentDescription="Brújula",tint=Color(0xFFE1E5E7),modifier=Modifier.size(26.dp).rotate(-heading))
+                Box(Modifier.size(58.dp).background(Color(0xFF080A0B),CircleShape).border(1.dp,Color(0xFF596268),CircleShape),contentAlignment=Alignment.Center){
+                    Box(Modifier.fillMaxSize().rotate(-heading)){
+                        Text("N",Modifier.align(Alignment.TopCenter).padding(top=2.dp),color=Color(0xFFFF5A5A),fontSize=10.sp,fontWeight=FontWeight.Black)
+                        Text("S",Modifier.align(Alignment.BottomCenter).padding(bottom=2.dp),color=Color(0xFFE1E5E7),fontSize=10.sp,fontWeight=FontWeight.Bold)
+                        Text("E",Modifier.align(Alignment.CenterEnd).padding(end=3.dp),color=Color(0xFFE1E5E7),fontSize=10.sp,fontWeight=FontWeight.Bold)
+                        Text("W",Modifier.align(Alignment.CenterStart).padding(start=3.dp),color=Color(0xFFE1E5E7),fontSize=10.sp,fontWeight=FontWeight.Bold)
+                    }
+                    Icon(Icons.Filled.Navigation,contentDescription="Dirección de brújula",tint=Color(0xFFE1E5E7),modifier=Modifier.size(20.dp).rotate(-heading))
                 }
                 Text("${heading.toInt()}°",color=Color(0xFFB8C1C4),fontSize=9.sp,fontWeight=FontWeight.Bold)
             }
         }
     }
+}
+
+private val EsriSatelliteTileSource = object : OnlineTileSourceBase(
+    "EsriWorldImagery", 0, 19, 256, ".jpg",
+    arrayOf("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/")
+) {
+    override fun getTileURLString(pMapTileIndex: Long): String =
+        "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/${MapTileIndex.getZoom(pMapTileIndex)}/${MapTileIndex.getY(pMapTileIndex)}/${MapTileIndex.getX(pMapTileIndex)}"
 }
 
 @Composable
@@ -681,7 +697,7 @@ fun LiveRouteMap(points:List<Pair<Double,Double>>,current:Pair<Double,Double>?,b
         MapView(ctx).apply { setTileSource(TileSourceFactory.MAPNIK); setMultiTouchControls(true); setUseDataConnection(true); isTilesScaledToDpi=true; controller.setZoom(14.5) }
     }
     AndroidView(factory={map},modifier=modifier,update={view->
-        view.setTileSource(if(satellite) TileSourceFactory.USGS_SAT else TileSourceFactory.MAPNIK)
+        view.setTileSource(if(satellite) EsriSatelliteTileSource else TileSourceFactory.MAPNIK)
         view.overlays.clear()
         view.overlays.add(CopyrightOverlay(ctx))
         view.overlays.add(MapEventsOverlay(ctx,object:MapEventsReceiver{
