@@ -276,7 +276,7 @@ private val pendingLocations = ConcurrentLinkedQueue<Location>()
                                 Icon(Icons.Filled.MyLocation,null,tint=Color.White,modifier=Modifier.size(15.dp)); Spacer(Modifier.width(4.dp)); Text("MI UBICACIÓN",fontSize=9.sp,fontWeight=FontWeight.Bold)
                             }
                         }
-                        Box(Modifier.weight(1f).fillMaxWidth().clip(RoundedCornerShape(22.dp)).border(1.dp,Color(0xFF24413B),RoundedCornerShape(22.dp)).background(Panel,RoundedCornerShape(22.dp)).padding(3.dp)){ LiveRouteMap(points,currentPosition,currentBearing,destination,{destination=it},Modifier.fillMaxSize().clip(RoundedCornerShape(19.dp)),stops) }
+                        Box(Modifier.weight(1f).fillMaxWidth().shadow(13.dp,RoundedCornerShape(22.dp)).clip(RoundedCornerShape(22.dp)).border(1.5.dp,Color(0xFF355F50),RoundedCornerShape(22.dp)).background(Panel,RoundedCornerShape(22.dp)).padding(3.dp)){ LiveRouteMap(points,currentPosition,currentBearing,destination,{destination=it},Modifier.fillMaxSize().clip(RoundedCornerShape(19.dp)),stops) }
                         Row(Modifier.fillMaxWidth().padding(top=10.dp),horizontalArrangement=Arrangement.spacedBy(8.dp)){
                             MetricCard("DISTANCIA","%.2f".format(distance),"km",Icons.Filled.Route,Gold,Modifier.weight(1f))
                             MetricCard("MÁXIMA","%.1f".format(maxSpeed),"km/h",Icons.Filled.TrendingUp,edge,Modifier.weight(1f))
@@ -312,7 +312,7 @@ private val pendingLocations = ConcurrentLinkedQueue<Location>()
                             if(trips.isEmpty()) Box(Modifier.fillMaxSize(),contentAlignment=Alignment.Center){Column(horizontalAlignment=Alignment.CenterHorizontally){Icon(Icons.Filled.Route,null,tint=Muted,modifier=Modifier.size(38.dp));Spacer(Modifier.height(10.dp));Text("Todavía no hay recorridos",color=Color.White,fontWeight=FontWeight.SemiBold);Text("Tus viajes aparecerán aquí al finalizarlos.",color=Muted,fontSize=11.sp)}}
                             else LazyColumn(verticalArrangement=Arrangement.spacedBy(10.dp)){items(trips.indices.reversed().toList()){idx->
                                 val t=trips[idx]
-                                Row(Modifier.fillMaxWidth().clickable{selectedTrip=t}.background(Color(0xFF050707),RoundedCornerShape(17.dp)).border(1.dp,Color(0xFF101817),RoundedCornerShape(17.dp)).padding(15.dp),verticalAlignment=Alignment.CenterVertically){
+                                Row(Modifier.fillMaxWidth().shadow(9.dp,RoundedCornerShape(17.dp)).background(Color(0xFF080E0D),RoundedCornerShape(17.dp)).border(1.dp,Color(0xFF29443A),RoundedCornerShape(17.dp)).clickable{selectedTrip=t}.padding(15.dp),verticalAlignment=Alignment.CenterVertically){
                                     Box(Modifier.size(40.dp).background(Color(0xFF132720),CircleShape),contentAlignment=Alignment.Center){Icon(Icons.Filled.Route,null,tint=Green)}
                                     Spacer(Modifier.width(12.dp))
                                     Column(Modifier.weight(1f)){Text(t.mode.uppercase(),color=Color.White,fontWeight=FontWeight.Bold,fontSize=13.sp);Text(t.date,color=Muted,fontSize=10.sp);Text("Media %.1f km/h  ·  Máxima %.1f km/h".format(t.avg,t.max),color=Muted,fontSize=10.sp)}
@@ -326,7 +326,7 @@ private val pendingLocations = ConcurrentLinkedQueue<Location>()
                         Text("AJUSTES",color=Gold,fontWeight=FontWeight.Bold,fontSize=13.sp,letterSpacing=1.8.sp)
                         Text("Configura tu experiencia de conducción",color=Muted,fontSize=13.sp,fontWeight=FontWeight.SemiBold)
                         Spacer(Modifier.height(14.dp))
-                        Column(Modifier.fillMaxWidth().background(Color(0xFF0B1214),RoundedCornerShape(18.dp)).border(1.dp,Color(0xFF1B292B),RoundedCornerShape(18.dp)).padding(16.dp)){
+                        Column(Modifier.fillMaxWidth().shadow(12.dp,RoundedCornerShape(18.dp)).background(Color(0xFF0B1214),RoundedCornerShape(18.dp)).border(1.dp,Color(0xFF35534B),RoundedCornerShape(18.dp)).padding(16.dp)){
                             Text("TEMA DE PANTALLA",color=Muted,fontSize=12.sp,letterSpacing=1.4.sp,fontWeight=FontWeight.Black)
                         Row(Modifier.fillMaxWidth().padding(top=8.dp),horizontalArrangement=Arrangement.spacedBy(8.dp)){
                             listOf(false,true).forEach { light -> Box(Modifier.weight(1f).background(if(lightTheme==light) Color(0xFF082319) else Color(0xFF050707),RoundedCornerShape(12.dp)).border(1.dp,if(lightTheme==light) Green else Color(0xFF151D1B),RoundedCornerShape(12.dp)).clickable{lightTheme=light;ctx.getSharedPreferences("speedmaster",0).edit().putBoolean("lightTheme",light).apply()}.padding(12.dp),contentAlignment=Alignment.Center){ Text(if(light) "CLARO" else "OSCURO AMOLED",color=if(lightTheme==light) Green else Color.White,fontWeight=FontWeight.Bold,fontSize=10.sp) } }
@@ -367,12 +367,12 @@ private val pendingLocations = ConcurrentLinkedQueue<Location>()
                     }
                 }
             }
-            Row(Modifier.fillMaxWidth().padding(top=8.dp,bottom=7.dp).background(Color(0xFF050707),RoundedCornerShape(23.dp)).border(1.dp,Color(0xFF121B19),RoundedCornerShape(23.dp)).padding(horizontal=5.dp,vertical=6.dp),horizontalArrangement=Arrangement.SpaceEvenly){
+            Row(Modifier.fillMaxWidth().padding(top=8.dp,bottom=7.dp).shadow(14.dp,RoundedCornerShape(23.dp)).background(Color(0xFF050707),RoundedCornerShape(23.dp)).border(1.dp,Color(0xFF30483F),RoundedCornerShape(23.dp)).padding(horizontal=5.dp,vertical=6.dp),horizontalArrangement=Arrangement.SpaceEvenly){
                 listOf(Triple("Medidor",Icons.Filled.Speed,"SPEED"),Triple("Mapa",Icons.Filled.Map,"MAPA"),Triple("Recorridos",Icons.Filled.Route,"VIAJES"),Triple("Ajustes",Icons.Filled.Tune,"AJUSTES")).forEach{ item ->
-                    Column(Modifier.weight(1f).clickable{tab=item.first}.background(if(tab==item.first) Color(0xFF082319) else Color.Transparent,RoundedCornerShape(13.dp)).padding(vertical=7.dp),horizontalAlignment=Alignment.CenterHorizontally){
+                    Column(Modifier.weight(1f).shadow(if(tab==item.first) 8.dp else 0.dp,RoundedCornerShape(13.dp)).background(if(tab==item.first) Color(0xFF103B2B) else Color.Transparent,RoundedCornerShape(13.dp)).border(if(tab==item.first) 1.dp else 0.dp,if(tab==item.first) Green.copy(alpha=.75f) else Color.Transparent,RoundedCornerShape(13.dp)).clickable{tab=item.first}.padding(vertical=9.dp),horizontalAlignment=Alignment.CenterHorizontally){
                         Icon(item.second,null,tint=if(tab==item.first) Green else Muted,modifier=Modifier.size(19.dp))
                         Spacer(Modifier.height(3.dp))
-                        Text(item.third,color=if(tab==item.first) Green else Muted,fontSize=8.sp,fontWeight=FontWeight.Bold,letterSpacing=.5.sp)
+                        Text(item.third,color=if(tab==item.first) Green else Muted,fontSize=10.sp,fontWeight=FontWeight.Black,letterSpacing=.5.sp)
                     }
                 }
             }
@@ -423,7 +423,7 @@ fun PremiumDashboard(
         }
         Row(Modifier.fillMaxWidth().padding(top=8.dp,bottom=8.dp),verticalAlignment=Alignment.CenterVertically){
             Column(Modifier.weight(1f)){
-                Text("TIEMPO DE VIAJE",color=Muted,fontSize=10.sp,letterSpacing=1.1.sp,fontWeight=FontWeight.Black)
+                Text("TIEMPO DE VIAJE",color=Muted,fontSize=11.sp,letterSpacing=1.1.sp,fontWeight=FontWeight.Black)
                 Text("%02d:%02d:%02d".format(seconds/3600,(seconds/60)%60,seconds%60),color=if(lightTheme) Color(0xFF10191A) else Color.White,fontSize=23.sp,fontWeight=FontWeight.Black)
             }
             OutlinedButton(onClick=onHud,shape=RoundedCornerShape(13.dp),contentPadding=PaddingValues(horizontal=12.dp,vertical=10.dp),border=androidx.compose.foundation.BorderStroke(1.dp,if(hud) Color(0xFF6AAEFF) else Color(0xFF354A56))){
@@ -439,8 +439,8 @@ fun PremiumDashboard(
 
 @Composable
 fun StatPillar(label:String,value:String,unit:String,icon:androidx.compose.ui.graphics.vector.ImageVector,accent:Color,modifier:Modifier=Modifier){
-    Column(modifier.background(Color(0xFF050808),RoundedCornerShape(15.dp)).border(1.dp,Color(0xFF121B19),RoundedCornerShape(15.dp)).padding(horizontal=9.dp,vertical=10.dp)){
-        Row(verticalAlignment=Alignment.CenterVertically){ Icon(icon,null,tint=accent,modifier=Modifier.size(12.dp)); Spacer(Modifier.width(4.dp)); Text(label,color=Muted,fontSize=10.sp,fontWeight=FontWeight.Black,letterSpacing=.6.sp) }
+    Column(modifier.shadow(9.dp,RoundedCornerShape(15.dp)).background(Color(0xFF080E0D),RoundedCornerShape(15.dp)).border(1.dp,Color(0xFF29443A),RoundedCornerShape(15.dp)).padding(horizontal=10.dp,vertical=11.dp)){
+        Row(verticalAlignment=Alignment.CenterVertically){ Icon(icon,null,tint=accent,modifier=Modifier.size(12.dp)); Spacer(Modifier.width(4.dp)); Text(label,color=Muted,fontSize=11.sp,fontWeight=FontWeight.Black,letterSpacing=.6.sp) }
         Spacer(Modifier.height(7.dp))
         Row(verticalAlignment=Alignment.Bottom){ Text(value,color=Color.White,fontSize=21.sp,fontWeight=FontWeight.Black,maxLines=1); Spacer(Modifier.width(3.dp)); Text(unit,color=accent,fontSize=11.sp,fontWeight=FontWeight.Black) }
     }
@@ -454,11 +454,11 @@ private fun saveTrips(c:Context,t:List<Trip>){ c.getSharedPreferences("speedmast
 
 @Composable
 fun MetricCard(label:String,value:String,unit:String,icon:androidx.compose.ui.graphics.vector.ImageVector,accent:Color,modifier:Modifier=Modifier){
-    Column(modifier.background(Color(0xFF0B1113),RoundedCornerShape(15.dp)).border(1.dp,Color(0xFF1D2B2D),RoundedCornerShape(15.dp)).padding(horizontal=10.dp,vertical=12.dp),horizontalAlignment=Alignment.Start){
+    Column(modifier.shadow(10.dp,RoundedCornerShape(15.dp)).background(Color(0xFF0B1113),RoundedCornerShape(15.dp)).border(1.dp,Color(0xFF35534B),RoundedCornerShape(15.dp)).padding(horizontal=11.dp,vertical=13.dp),horizontalAlignment=Alignment.Start){
         Row(verticalAlignment=Alignment.CenterVertically){
             Icon(icon,null,tint=accent,modifier=Modifier.size(14.dp))
             Spacer(Modifier.width(5.dp))
-            Text(label,color=Muted,fontSize=8.sp,letterSpacing=.7.sp,fontWeight=FontWeight.Bold)
+            Text(label,color=Muted,fontSize=9.sp,letterSpacing=.7.sp,fontWeight=FontWeight.Black)
         }
         Spacer(Modifier.height(8.dp))
         Row(verticalAlignment=Alignment.Bottom){
