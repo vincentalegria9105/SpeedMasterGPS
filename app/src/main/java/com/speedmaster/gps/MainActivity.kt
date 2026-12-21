@@ -116,6 +116,7 @@ private val pendingLocations = ConcurrentLinkedQueue<Location>()
     var selectedTrip by remember { mutableStateOf<Trip?>(null) }
     var clockStyle by remember { mutableStateOf(ctx.getSharedPreferences("speedmaster",0).getString("clockStyle","Sport") ?: "Sport") }
     var lightTheme by remember { mutableStateOf(ctx.getSharedPreferences("speedmaster",0).getBoolean("lightTheme",false)) }
+    var satelliteMap by remember { mutableStateOf(ctx.getSharedPreferences("speedmaster",0).getBoolean("satelliteMap",false)) }
     var currentPosition by remember { mutableStateOf<Pair<Double,Double>?>(null) }
     var currentBearing by remember { mutableFloatStateOf(0f) }
     var destination by remember { mutableStateOf<Pair<Double,Double>?>(null) }
@@ -276,7 +277,15 @@ private val pendingLocations = ConcurrentLinkedQueue<Location>()
                                 Icon(Icons.Filled.MyLocation,null,tint=Color.White,modifier=Modifier.size(15.dp)); Spacer(Modifier.width(4.dp)); Text("MI UBICACIÓN",fontSize=9.sp,fontWeight=FontWeight.Bold)
                             }
                         }
-                        Box(Modifier.weight(1f).fillMaxWidth().shadow(13.dp,RoundedCornerShape(22.dp)).clip(RoundedCornerShape(22.dp)).border(1.5.dp,Color(0xFF355F50),RoundedCornerShape(22.dp)).background(Panel,RoundedCornerShape(22.dp)).padding(3.dp)){ LiveRouteMap(points,currentPosition,currentBearing,destination,{destination=it},Modifier.fillMaxSize().clip(RoundedCornerShape(19.dp)),stops) }
+                        Row(Modifier.fillMaxWidth().padding(bottom=8.dp),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+                            listOf(false,true).forEach { satellite ->
+                                val selected=satelliteMap==satellite
+                                OutlinedButton(onClick={ satelliteMap=satellite; ctx.getSharedPreferences("speedmaster",0).edit().putBoolean("satelliteMap",satellite).apply() },modifier=Modifier.weight(1f),contentPadding=PaddingValues(vertical=8.dp),border=androidx.compose.foundation.BorderStroke(1.dp,if(selected) Green else Color(0xFF35534B)),colors=ButtonDefaults.outlinedButtonColors(containerColor=if(selected) Color(0xFF103B2B) else Color(0xFF080E0D))) {
+                                    Icon(if(satellite) Icons.Filled.SatelliteAlt else Icons.Filled.Map,null,tint=if(selected) Green else Muted,modifier=Modifier.size(16.dp)); Spacer(Modifier.width(5.dp)); Text(if(satellite) "SATÉLITE" else "MAPA",color=if(selected) Green else Color.White,fontSize=10.sp,fontWeight=FontWeight.Bold)
+                                }
+                            }
+                        }
+                        Box(Modifier.weight(1f).fillMaxWidth().shadow(13.dp,RoundedCornerShape(22.dp)).clip(RoundedCornerShape(22.dp)).border(1.5.dp,Color(0xFF355F50),RoundedCornerShape(22.dp)).background(Panel,RoundedCornerShape(22.dp)).padding(3.dp)){ LiveRouteMap(points,currentPosition,currentBearing,destination,{destination=it},Modifier.fillMaxSize().clip(RoundedCornerShape(19.dp)),stops,satelliteMap) }
                         Row(Modifier.fillMaxWidth().padding(top=10.dp),horizontalArrangement=Arrangement.spacedBy(8.dp)){
                             MetricCard("DISTANCIA","%.2f".format(distance),"km",Icons.Filled.Route,Gold,Modifier.weight(1f))
                             MetricCard("MÁXIMA","%.1f".format(maxSpeed),"km/h",Icons.Filled.TrendingUp,edge,Modifier.weight(1f))
@@ -290,8 +299,16 @@ private val pendingLocations = ConcurrentLinkedQueue<Location>()
                                     IconButton(onClick={selectedTrip=null}){Icon(Icons.Filled.ArrowBack,null,tint=Green)}
                                     Column(Modifier.weight(1f)){Text("DETALLES DEL VIAJE",color=Gold,fontWeight=FontWeight.Black,fontSize=14.sp);Text(detail.date,color=Muted,fontSize=11.sp)}
                                 }
+                                Row(Modifier.fillMaxWidth().padding(vertical=6.dp),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+                                    listOf(false,true).forEach { satellite ->
+                                        val selected=satelliteMap==satellite
+                                        OutlinedButton(onClick={ satelliteMap=satellite; ctx.getSharedPreferences("speedmaster",0).edit().putBoolean("satelliteMap",satellite).apply() },modifier=Modifier.weight(1f),contentPadding=PaddingValues(vertical=7.dp),border=androidx.compose.foundation.BorderStroke(1.dp,if(selected) Green else Color(0xFF35534B)),colors=ButtonDefaults.outlinedButtonColors(containerColor=if(selected) Color(0xFF103B2B) else Color(0xFF080E0D))) {
+                                            Icon(if(satellite) Icons.Filled.SatelliteAlt else Icons.Filled.Map,null,tint=if(selected) Green else Muted,modifier=Modifier.size(15.dp)); Spacer(Modifier.width(4.dp)); Text(if(satellite) "SATÉLITE" else "MAPA",color=if(selected) Green else Color.White,fontSize=9.sp,fontWeight=FontWeight.Bold)
+                                        }
+                                    }
+                                }
                                 Box(Modifier.weight(1f).fillMaxWidth().clip(RoundedCornerShape(20.dp)).border(1.dp,Color(0xFF24413B),RoundedCornerShape(20.dp))){
-                                    LiveRouteMap(detail.route?:emptyList(),detail.route?.lastOrNull(),0f,null,{},Modifier.fillMaxSize().clip(RoundedCornerShape(20.dp)),detail.stops)
+                                    LiveRouteMap(detail.route?:emptyList(),detail.route?.lastOrNull(),0f,null,{},Modifier.fillMaxSize().clip(RoundedCornerShape(20.dp)),detail.stops,satelliteMap)
                                 }
                                 Text(if(detail.route.isNullOrEmpty()) "Sin trayectoria GPS guardada" else "TRAYECTORIA DEL RECORRIDO",color=Gold,fontWeight=FontWeight.Bold,fontSize=11.sp,modifier=Modifier.padding(top=8.dp,bottom=6.dp))
                                 Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
@@ -589,7 +606,7 @@ fun SpeedGauge(speed:Double,unit:String,color:Color,mode:String,clockStyle:Strin
 }
 
 @Composable
-fun LiveRouteMap(points:List<Pair<Double,Double>>,current:Pair<Double,Double>?,bearing:Float,destination:Pair<Double,Double>?,onDestination:(Pair<Double,Double>?)->Unit,modifier:Modifier=Modifier,stops:List<StopPoint> = emptyList()){
+fun LiveRouteMap(points:List<Pair<Double,Double>>,current:Pair<Double,Double>?,bearing:Float,destination:Pair<Double,Double>?,onDestination:(Pair<Double,Double>?)->Unit,modifier:Modifier=Modifier,stops:List<StopPoint> = emptyList(),satellite:Boolean=false){
     val ctx=LocalContext.current
     val map=remember {
         Configuration.getInstance().load(ctx,android.preference.PreferenceManager.getDefaultSharedPreferences(ctx))
@@ -597,6 +614,7 @@ fun LiveRouteMap(points:List<Pair<Double,Double>>,current:Pair<Double,Double>?,b
         MapView(ctx).apply { setTileSource(TileSourceFactory.MAPNIK); setMultiTouchControls(true); setUseDataConnection(true); isTilesScaledToDpi=true; controller.setZoom(14.5) }
     }
     AndroidView(factory={map},modifier=modifier,update={view->
+        view.setTileSource(if(satellite) TileSourceFactory.USGS_SAT else TileSourceFactory.MAPNIK)
         view.overlays.clear()
         view.overlays.add(CopyrightOverlay(ctx))
         view.overlays.add(MapEventsOverlay(ctx,object:MapEventsReceiver{
