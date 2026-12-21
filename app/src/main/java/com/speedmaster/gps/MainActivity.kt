@@ -233,7 +233,7 @@ private val pendingLocations = ConcurrentLinkedQueue<Location>()
     val dialMaxKmh=when(mode) { "Bicicleta" -> 100.0; "Caminar" -> 35.0; else -> 220.0 }
     val dialMax=if(unit=="km/h") dialMaxKmh else dialMaxKmh*0.621371
     val dialSpeed=display.coerceIn(0.0,dialMax)
-    val colorStops=listOf(Color(0xFFFFD43B),Color(0xFFB56BFF),Color(0xFF56D8FF),Color(0xFF347BFF),Color(0xFFFF963C),Color(0xFFFF3C4F),Color(0xFFFF172B))
+    val colorStops=listOf(Green,Color(0xFFB56BFF),Color(0xFF56D8FF),Color(0xFF347BFF),Color(0xFFFF963C),Color(0xFFFF3C4F),Color(0xFFFF172B))
     val edge=colorStops[((dialSpeed/dialMax*7.0).toInt()).coerceIn(0,6)]
     val pageBg=if(lightTheme) Color(0xFFF0F3F2) else Color(0xFF000000)
     val pageText=if(lightTheme) Color(0xFF10191A) else Color.White
@@ -358,7 +358,7 @@ private val pendingLocations = ConcurrentLinkedQueue<Location>()
                         Text("COLORES DINÁMICOS",color=Muted,fontSize=11.sp,letterSpacing=1.4.sp,fontWeight=FontWeight.Bold)
                         Spacer(Modifier.height(8.dp))
                         Row(Modifier.fillMaxWidth().background(Color(0xFF0B1214),RoundedCornerShape(15.dp)).padding(12.dp),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically){
-                            listOf(Color(0xFFFFD43B),Color(0xFFB56BFF),Color(0xFF56D8FF),Color(0xFF347BFF),Color(0xFFFF963C),Color(0xFFFF3C4F)).forEach{ Box(Modifier.size(25.dp).background(it,CircleShape)) }
+                            listOf(Green,Color(0xFFB56BFF),Color(0xFF56D8FF),Color(0xFF347BFF),Color(0xFFFF963C),Color(0xFFFF3C4F)).forEach{ Box(Modifier.size(25.dp).background(it,CircleShape)) }
                         }
                         Spacer(Modifier.height(12.dp))
                         Text("Los colores cambian según la velocidad en km/h, aunque la unidad de pantalla esté configurada en mph.",color=Muted,fontSize=12.sp,fontWeight=FontWeight.Medium)
