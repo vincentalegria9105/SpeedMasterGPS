@@ -572,7 +572,7 @@ fun CasioDigits(value:Int,color:Color,modifier:Modifier=Modifier){
 
 @Composable
 fun SpeedGauge(speed:Double,unit:String,color:Color,mode:String,clockStyle:String,lightTheme:Boolean,altitude:Double?,modifier:Modifier=Modifier){
-    val dialMaxKmh=when(mode) { "Bicicleta" -> 100f; "Caminar" -> 35f; else -> 220f }
+    val dialMaxKmh=when(mode) { "Bicicleta" -> 100f; "Caminar" -> 40f; else -> 220f }
     val dialMax=if(unit=="km/h") dialMaxKmh else dialMaxKmh*0.621371f
     val animatedSpeed by androidx.compose.animation.core.animateFloatAsState(targetValue=speed.toFloat().coerceIn(0f,dialMax),animationSpec=tween(380),label="speed")
     val animatedColor by androidx.compose.animation.animateColorAsState(targetValue=color,animationSpec=tween(220),label="gaugeColor")
@@ -606,9 +606,14 @@ fun SpeedGauge(speed:Double,unit:String,color:Color,mode:String,clockStyle:Strin
             val progress=(animatedSpeed/dialMax).coerceIn(0f,1f)
             val ringSize=androidx.compose.ui.geometry.Size(radius*2,radius*2)
             val base=if(lightTheme) Color(0xFF8C9A96) else Color(0xFF18201E)
-            val spectrum=Brush.sweepGradient(listOf(Color(0xFF00D98B),Color(0xFFFF4FA3),Color(0xFF9B59E8),Color(0xFF55D9F2),Color(0xFF2563EB),Color(0xFFFF8A24),Color(0xFFFF3030),Color(0xFF00D98B)),center=Offset(cx,cy))
-            drawArc(spectrum,start,sweep,false,Offset(cx-radius,cy-radius),ringSize,style=Stroke(stroke*if(clockStyle=="Sport") 6.5f else 4.5f,cap=StrokeCap.Round))
-            drawArc(spectrum,start,sweep,false,Offset(cx-radius,cy-radius),ringSize,style=Stroke(stroke*1.35f,cap=StrokeCap.Round))
+            val spectrumColors=listOf(Color(0xFF00D98B),Color(0xFFFF4FA3),Color(0xFF9B59E8),Color(0xFF55D9F2),Color(0xFF2563EB),Color(0xFFFF8A24),Color(0xFFFF3030))
+            val segmentSweep=sweep/spectrumColors.size
+            val spectrumWidth=stroke*if(clockStyle=="Sport") 6.5f else 4.5f
+            spectrumColors.forEachIndexed { index, segmentColor ->
+                val segmentStart=start+index*segmentSweep
+                drawArc(segmentColor,segmentStart,segmentSweep+.35f,false,Offset(cx-radius,cy-radius),ringSize,style=Stroke(spectrumWidth,cap=StrokeCap.Round))
+                drawArc(segmentColor.copy(alpha=.28f),segmentStart,segmentSweep+.35f,false,Offset(cx-radius,cy-radius),ringSize,style=Stroke(stroke*1.35f,cap=StrokeCap.Round))
+            }
             if(progress>0f){ drawArc(animatedColor.copy(alpha=.10f),start,sweep*progress,false,Offset(cx-radius,cy-radius),ringSize,style=Stroke(stroke*10f,cap=StrokeCap.Round)); drawArc(animatedColor.copy(alpha=.30f),start,sweep*progress,false,Offset(cx-radius,cy-radius),ringSize,style=Stroke(stroke*5f,cap=StrokeCap.Round)); drawArc(animatedColor,start,sweep*progress,false,Offset(cx-radius,cy-radius),ringSize,style=Stroke(stroke*1.8f,cap=StrokeCap.Round)) }
             drawArc(animatedColor,start,sweep*progress,false,Offset(cx-radius,cy-radius),ringSize,style=Stroke(stroke*if(clockStyle=="Sport") 1.8f else 2.2f,cap=StrokeCap.Round))
             val tickCount=if(clockStyle=="Sport") 72 else 24
