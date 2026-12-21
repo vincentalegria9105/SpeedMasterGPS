@@ -585,7 +585,7 @@ fun SpeedGauge(speed:Double,unit:String,color:Color,mode:String,clockStyle:Strin
             val progress=(animatedSpeed/dialMax).coerceIn(0f,1f)
             val ringSize=androidx.compose.ui.geometry.Size(radius*2,radius*2)
             val base=if(lightTheme) Color(0xFF8C9A96) else Color(0xFF18201E)
-            val spectrum=Brush.sweepGradient(listOf(Color(0xFF00B8FF),Color(0xFF00E5A0),Color(0xFFFFD43B),Color(0xFFFF8A00),Color(0xFFFF3030),Color(0xFFB45CFF),Color(0xFFB08D57),Color(0xFF00B8FF)),center=Offset(cx,cy))
+            val spectrum=Brush.sweepGradient(listOf(Color(0xFF00D98B),Color(0xFFFF4FA3),Color(0xFF9B59E8),Color(0xFF55D9F2),Color(0xFF2563EB),Color(0xFFFF8A24),Color(0xFFFF3030),Color(0xFF00D98B)),center=Offset(cx,cy))
             drawArc(spectrum,start,sweep,false,Offset(cx-radius,cy-radius),ringSize,style=Stroke(stroke*if(clockStyle=="Sport") 6.5f else 4.5f,cap=StrokeCap.Round))
             drawArc(spectrum,start,sweep,false,Offset(cx-radius,cy-radius),ringSize,style=Stroke(stroke*1.35f,cap=StrokeCap.Round))
             if(progress>0f){ drawArc(animatedColor.copy(alpha=.10f),start,sweep*progress,false,Offset(cx-radius,cy-radius),ringSize,style=Stroke(stroke*10f,cap=StrokeCap.Round)); drawArc(animatedColor.copy(alpha=.30f),start,sweep*progress,false,Offset(cx-radius,cy-radius),ringSize,style=Stroke(stroke*5f,cap=StrokeCap.Round)); drawArc(animatedColor,start,sweep*progress,false,Offset(cx-radius,cy-radius),ringSize,style=Stroke(stroke*1.8f,cap=StrokeCap.Round)) }
