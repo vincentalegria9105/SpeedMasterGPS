@@ -410,52 +410,70 @@ fun PremiumDashboard(
     hud:Boolean,onHud:()->Unit,clockStyle:String,lightTheme:Boolean,onStart:()->Unit
 ){
     val glow by androidx.compose.animation.animateColorAsState(edge,animationSpec=tween(220),label="dynamicGaugeColor")
-    Column(Modifier.fillMaxSize().background(if(lightTheme) Color(0xFFF0F3F2) else Color.Black).padding(horizontal=12.dp),horizontalAlignment=Alignment.CenterHorizontally){
-        Row(Modifier.fillMaxWidth().padding(top=2.dp,bottom=5.dp),verticalAlignment=Alignment.CenterVertically){
+    val textMain=if(lightTheme) Color(0xFF10191A) else Color(0xFFF4F6F7)
+    val panel=if(lightTheme) Color(0xFFE5E9E9) else Color(0xFF0B1012)
+    val muted=if(lightTheme) Color(0xFF536168) else Color(0xFF8B9A98)
+    Column(
+        Modifier.fillMaxSize().background(if(lightTheme) Color(0xFFF0F3F2) else Color.Black).padding(horizontal=12.dp, vertical=4.dp),
+        horizontalAlignment=Alignment.CenterHorizontally
+    ){
+        Row(Modifier.fillMaxWidth().padding(top=3.dp,bottom=7.dp),verticalAlignment=Alignment.CenterVertically){
             Column(Modifier.weight(1f)){
-                Text("VELOCÍMETRO",color=if(lightTheme) Color(0xFF10191A) else Color.White,fontSize=20.sp,fontWeight=FontWeight.Black,letterSpacing=1.5.sp)
-                Text(if(running) "MEDICIÓN EN TIEMPO REAL" else "LISTO PARA SALIR",color=if(lightTheme) Color(0xFF53625F) else Muted,fontSize=12.sp,fontWeight=FontWeight.Bold,letterSpacing=1.sp)
+                Text("VELOCÍMETRO",color=textMain,fontSize=19.sp,fontWeight=FontWeight.Black,letterSpacing=1.4.sp)
+                Text(if(running) "MEDICIÓN EN TIEMPO REAL" else "LISTO PARA SALIR",color=muted,fontSize=10.sp,fontWeight=FontWeight.Bold,letterSpacing=.8.sp)
             }
-            Row(horizontalArrangement=Arrangement.spacedBy(5.dp),verticalAlignment=Alignment.CenterVertically){
-                listOf("Carro","Bicicleta","Caminar").forEach { m ->
-                    val selected=mode==m
-                    Box(Modifier.weight(1f).shadow(if(selected) 5.dp else 0.dp,RoundedCornerShape(11.dp)).background(if(selected) Color(0xFF17352F) else Color(0xFF101416),RoundedCornerShape(11.dp)).border(1.dp,if(selected) Gold.copy(alpha=.8f) else Color(0xFF394247),RoundedCornerShape(11.dp)).clickable{onMode(m)}.padding(horizontal=7.dp,vertical=11.dp),contentAlignment=Alignment.Center){
-                        Text(when(m){"Carro"->"AUTO";"Bicicleta"->"BIKE";else->"PIE"},color=if(selected) Gold else Color(0xFFB8C1C4),fontSize=10.sp,fontWeight=FontWeight.Black,letterSpacing=.5.sp)
+            Icon(Icons.Filled.Speed,null,tint=Gold,modifier=Modifier.size(25.dp))
+        }
+        Row(Modifier.fillMaxWidth().padding(bottom=7.dp),horizontalArrangement=Arrangement.spacedBy(8.dp)){
+            listOf("Carro","Bicicleta","Caminar").forEach { m ->
+                val selected=mode==m
+                val icon=when(m){"Carro"->Icons.Filled.DirectionsCar;"Bicicleta"->Icons.Filled.PedalBike;else->Icons.Filled.DirectionsWalk}
+                Column(
+                    Modifier.weight(1f).height(48.dp).shadow(if(selected) 7.dp else 2.dp,RoundedCornerShape(13.dp))
+                        .background(if(selected) Color(0xFF18352F) else Color(0xFF101416),RoundedCornerShape(13.dp))
+                        .border(1.dp,if(selected) Gold else Color(0xFF394247),RoundedCornerShape(13.dp))
+                        .clickable{onMode(m)},horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.Center
+                ){
+                    Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.Center){
+                        Icon(icon,null,tint=if(selected) Gold else Color(0xFFB8C1C4),modifier=Modifier.size(17.dp))
+                        Spacer(Modifier.width(5.dp))
+                        Text(when(m){"Carro"->"AUTO";"Bicicleta"->"BIKE";else->"PIE"},color=if(selected) Gold else Color(0xFFB8C1C4),fontSize=11.sp,fontWeight=FontWeight.Black,letterSpacing=.5.sp)
                     }
                 }
             }
         }
-        Box(Modifier.weight(1f).fillMaxWidth(),contentAlignment=Alignment.Center){
-            if(clockStyle!="Digital") Canvas(Modifier.fillMaxSize()){
-                val r=minOf(size.width,size.height)*.47f
-                drawCircle(Color(0xFF000000),radius=r,center=Offset(size.width/2,size.height/2))
-                if(clockStyle=="Sport") drawCircle(Color(0xFF9BA8AA).copy(alpha=.055f),radius=r*.92f,center=Offset(size.width/2,size.height/2))
-                drawCircle(if(clockStyle=="Minimal") Color(0xFF202725) else Color(0xFF101817),radius=r,center=Offset(size.width/2,size.height/2),style=Stroke(width=if(clockStyle=="Minimal") .7f else 1.2f))
-            }
-            Column(Modifier.fillMaxSize(),horizontalAlignment=Alignment.CenterHorizontally){
-                Row(Modifier.fillMaxWidth().padding(start=8.dp,end=8.dp,top=5.dp),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically){
-                    Text(if(running) "● SEÑAL GPS ACTIVA" else "○ GPS EN ESPERA",color=if(running) glow else Muted,fontSize=11.sp,fontWeight=FontWeight.Black,letterSpacing=.8.sp)
-                    Text(if(speed>=130) "¡VELOCIDAD ALTA!" else "GPS SPEED",color=if(speed>=130) Color(0xFFFF263D) else Muted,fontSize=11.sp,fontWeight=FontWeight.Black,letterSpacing=1.sp)
-                }
-                Box(Modifier.weight(1f).fillMaxWidth(),contentAlignment=Alignment.Center){ SpeedGauge(speed,unit,glow,mode,clockStyle,lightTheme,latestLocation?.takeIf { it.hasAltitude() }?.altitude,Modifier.fillMaxSize()) }
-                Row(Modifier.fillMaxWidth().padding(horizontal=2.dp,vertical=5.dp),horizontalArrangement=Arrangement.spacedBy(8.dp)){
-                    StatPillar("MEDIA","%.1f".format(average),unit,Icons.Filled.ShowChart,Color(0xFF56D8FF),Modifier.weight(1f))
-                    StatPillar("MÁXIMA","%.0f".format(maxSpeed),unit,Icons.Filled.TrendingUp,Gold,Modifier.weight(1f))
-                    StatPillar("DISTANCIA","%.2f".format(distance),"km",Icons.Filled.Route,Green,Modifier.weight(1f))
-                }
-            }
+        Box(Modifier.weight(1f).fillMaxWidth().padding(vertical=2.dp),contentAlignment=Alignment.Center){
+            SpeedGauge(
+                speed,unit,glow,mode,clockStyle,lightTheme,
+                latestLocation?.takeIf { it.hasAltitude() }?.altitude,
+                Modifier.fillMaxSize()
+            )
         }
-        Row(Modifier.fillMaxWidth().padding(top=8.dp,bottom=8.dp),verticalAlignment=Alignment.CenterVertically){
-            Column(Modifier.weight(1f).shadow(9.dp,RoundedCornerShape(15.dp)).background(if(lightTheme) Color(0xFFE5E9E9) else Color(0xFF101416),RoundedCornerShape(15.dp)).border(1.dp,if(lightTheme) Color(0xFFB9C3C5) else Color(0xFF3A454A),RoundedCornerShape(15.dp)).padding(horizontal=12.dp,vertical=10.dp)){
-                Text("TIEMPO DE VIAJE",color=if(lightTheme) Color(0xFF536168) else Color(0xFF9BA7AB),fontSize=10.sp,letterSpacing=1.1.sp,fontWeight=FontWeight.Black)
-                Text("%02d:%02d:%02d".format(seconds/3600,(seconds/60)%60,seconds%60),color=if(lightTheme) Color(0xFF10191A) else Color(0xFFF1F4F5),fontSize=23.sp,fontWeight=FontWeight.Black)
+        Row(Modifier.fillMaxWidth().padding(top=5.dp,bottom=6.dp),horizontalArrangement=Arrangement.spacedBy(7.dp)){
+            StatPillar("MEDIA","%.1f".format(average),unit,Icons.Filled.ShowChart,Color(0xFF56D8FF),Modifier.weight(1f))
+            StatPillar("MÁXIMA","%.0f".format(maxSpeed),unit,Icons.Filled.TrendingUp,Gold,Modifier.weight(1f))
+            StatPillar("DISTANCIA","%.2f".format(distance),"km",Icons.Filled.Route,Color(0xFFB7C1C4),Modifier.weight(1f))
+        }
+        Row(Modifier.fillMaxWidth().padding(top=2.dp,bottom=5.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(7.dp)){
+            Column(
+                Modifier.weight(1f).heightIn(min=66.dp).shadow(9.dp,RoundedCornerShape(15.dp))
+                    .background(panel,RoundedCornerShape(15.dp))
+                    .border(1.dp,if(lightTheme) Color(0xFFB9C3C5) else Color(0xFF394247),RoundedCornerShape(15.dp))
+                    .padding(horizontal=12.dp,vertical=9.dp),
+                verticalArrangement=Arrangement.Center
+            ){
+                Text("TIEMPO DE VIAJE",color=muted,fontSize=9.sp,letterSpacing=1.sp,fontWeight=FontWeight.Black)
+                Text("%02d:%02d:%02d".format(seconds/3600,(seconds/60)%60,seconds%60),color=textMain,fontSize=21.sp,fontWeight=FontWeight.Black)
             }
-            OutlinedButton(onClick=onHud,shape=RoundedCornerShape(13.dp),contentPadding=PaddingValues(horizontal=12.dp,vertical=10.dp),border=androidx.compose.foundation.BorderStroke(1.dp,if(hud) Color(0xFF6AAEFF) else Color(0xFF354A56))){
-                Icon(Icons.Filled.Navigation,null,tint=Color(0xFF78B6FF),modifier=Modifier.size(15.dp)); Spacer(Modifier.width(4.dp)); Text(if(hud) "HUD ACTIVO" else "HUD",color=Color(0xFF8DBBFF),fontSize=9.sp,fontWeight=FontWeight.Bold)
+            OutlinedButton(onClick=onHud,shape=RoundedCornerShape(13.dp),contentPadding=PaddingValues(horizontal=10.dp,vertical=12.dp),border=androidx.compose.foundation.BorderStroke(1.dp,if(hud) Color(0xFF6AAEFF) else Color(0xFF354A56))){
+                Icon(Icons.Filled.Navigation,null,tint=Color(0xFF78B6FF),modifier=Modifier.size(15.dp))
+                Spacer(Modifier.width(3.dp))
+                Text(if(hud) "HUD" else "HUD",color=Color(0xFF8DBBFF),fontSize=9.sp,fontWeight=FontWeight.Bold)
             }
-            Spacer(Modifier.width(8.dp))
-            Button(onClick=onStart,shape=RoundedCornerShape(14.dp),contentPadding=PaddingValues(horizontal=17.dp,vertical=13.dp),colors=ButtonDefaults.buttonColors(containerColor=if(running) Color(0xFF9F2940) else Color(0xFF087A55))){
-                Icon(if(running) Icons.Filled.Stop else Icons.Filled.PlayArrow,null,tint=Color.White,modifier=Modifier.size(18.dp)); Spacer(Modifier.width(5.dp)); Text(if(running) "FINALIZAR" else "INICIAR",color=Color.White,fontSize=10.sp,fontWeight=FontWeight.Black,letterSpacing=.5.sp)
+            Button(onClick=onStart,shape=RoundedCornerShape(14.dp),contentPadding=PaddingValues(horizontal=12.dp,vertical=13.dp),colors=ButtonDefaults.buttonColors(containerColor=if(running) Color(0xFF9F2940) else Color(0xFF087A55))){
+                Icon(if(running) Icons.Filled.Stop else Icons.Filled.PlayArrow,null,tint=Color.White,modifier=Modifier.size(18.dp))
+                Spacer(Modifier.width(4.dp))
+                Text(if(running) "FINALIZAR" else "INICIAR",color=Color.White,fontSize=10.sp,fontWeight=FontWeight.Black,letterSpacing=.3.sp)
             }
         }
     }
