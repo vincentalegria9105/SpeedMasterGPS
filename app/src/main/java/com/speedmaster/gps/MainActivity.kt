@@ -178,7 +178,7 @@ private val pendingLocations = ConcurrentLinkedQueue<Location>()
                 val rawKmh=if(l.hasSpeed() && l.speed.isFinite() && l.speed>=0f) l.speed.toDouble()*3.6 else Double.NaN
                 val speedAcc=if(Build.VERSION.SDK_INT>=26 && l.hasSpeedAccuracy()) l.speedAccuracyMetersPerSecond.toDouble()*3.6 else Double.POSITIVE_INFINITY
                 val modeLimit=when(mode) { "Caminar" -> 12.0; "Bicicleta" -> 85.0; else -> 260.0 }
-                val segmentPlausible=delta>0.0 && elapsed>0.0 && segmentKmh<=modeLimit && l.accuracy<=25f
+                val segmentPlausible=delta>=minMovement && elapsed in 0.25..5.0 && segmentKmh<=modeLimit && l.accuracy<=25f
                 val gpsPlausible=rawKmh.isFinite() && rawKmh<=modeLimit && (speedAcc<=9.0 || speedAcc==Double.POSITIVE_INFINITY && l.accuracy<=12f)
                 // Prefer the fused GPS speed when its reported uncertainty is good; otherwise use
                 // the distance/time estimate from consecutive fixes, never a 7-second rolling window.
@@ -188,9 +188,9 @@ private val pendingLocations = ConcurrentLinkedQueue<Location>()
                     gpsPlausible -> rawKmh
                     else -> Double.NaN
                 }
-                val minMovement=if(mode=="Caminar") 0.35 else 0.65
+                val minMovement=when(mode) { "Caminar" -> 0.12; "Bicicleta" -> 0.25; else -> 0.35 }
                 val likelyStopped=previous!=null && elapsed in 0.25..5.0 &&
-                    delta < minMovement && (!rawKmh.isFinite() || rawKmh<2.2 || speedAcc>7.0)
+                    delta < minMovement && (!rawKmh.isFinite() || rawKmh<1.2 || speedAcc>7.0)
                 if(likelyStopped) measured=0.0
                 if(measured.isFinite() && measured in 0.0..modeLimit) {
                     // Reject isolated spikes using a mode-aware acceleration envelope.
@@ -658,13 +658,13 @@ fun SpeedGauge(speed:Double,unit:String,color:Color,mode:String,clockStyle:Strin
             Spacer(Modifier.height(18.dp))
             Icon(when(mode) { "Bicicleta" -> Icons.Filled.PedalBike; "Caminar" -> Icons.Filled.DirectionsWalk; else -> Icons.Filled.DirectionsCar },contentDescription=mode,tint=Color(0xFFB9C2C5),modifier=Modifier.size(30.dp))
         }
-        Row(Modifier.fillMaxWidth().align(Alignment.TopCenter).padding(start=0.dp,end=0.dp,top=38.dp,bottom=8.dp),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically){
+        Row(Modifier.fillMaxWidth().align(Alignment.TopCenter).padding(start=0.dp,end=0.dp,top=0.dp,bottom=8.dp),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically){
             Column(horizontalAlignment=Alignment.Start){
                 Text("ALTITUD",color=Color(0xFF9BA7AB),fontSize=10.sp,fontWeight=FontWeight.Bold,letterSpacing=1.sp)
                 Text(if(altitude!=null && altitude.isFinite()) "%.1f".format(altitude) else "--",color=Color(0xFFF0F2F3),fontSize=22.sp,fontWeight=FontWeight.Bold)
                 Text("m",color=Color(0xFF9BA7AB),fontSize=11.sp)
             }
-            Column(Modifier.offset(x=18.dp),horizontalAlignment=Alignment.CenterHorizontally){
+            Column(Modifier.offset(x=36.dp),horizontalAlignment=Alignment.CenterHorizontally){
                 Box(Modifier.size(58.dp).background(Color(0xFF080A0B),CircleShape).border(1.dp,Color(0xFF596268),CircleShape),contentAlignment=Alignment.Center){
                     Box(Modifier.fillMaxSize().rotate(-heading)){
                         Text("N",Modifier.align(Alignment.TopCenter).padding(top=2.dp),color=Color(0xFFFF5A5A),fontSize=10.sp,fontWeight=FontWeight.Black)
