@@ -628,7 +628,7 @@ fun SpeedGauge(speed:Double,unit:String,color:Color,mode:String,clockStyle:Strin
             val labelPaint=android.graphics.Paint().apply{isAntiAlias=true;textAlign=android.graphics.Paint.Align.CENTER;textSize=side*.057f;typeface=android.graphics.Typeface.create(android.graphics.Typeface.DEFAULT,android.graphics.Typeface.BOLD);setColor(if(lightTheme) android.graphics.Color.rgb(245,248,247) else android.graphics.Color.rgb(245,248,247));setShadowLayer(3f,0f,1f,android.graphics.Color.BLACK)}
             val native=drawContext.canvas.nativeCanvas
             val labelStep=if(dialMaxKmh==220f) (if(unit=="km/h") 20 else 10) else if(dialMaxKmh==100f) (if(unit=="km/h") 10 else 5) else (if(unit=="km/h") 5 else 2)
-            val labelRadius=radius-side*.095f
+            val labelRadius=radius-side*.145f
             val labels=if(clockStyle=="Minimal") listOf(0,dialMax.toInt()/2,dialMax.toInt()) else (0..(dialMax.toInt()/labelStep)).map{it*labelStep}
             labels.forEach { value ->
                 val la=Math.toRadians((start+sweep*(value/dialMax)).toDouble())
