@@ -658,13 +658,13 @@ fun SpeedGauge(speed:Double,unit:String,color:Color,mode:String,clockStyle:Strin
             Spacer(Modifier.height(18.dp))
             Icon(when(mode) { "Bicicleta" -> Icons.Filled.PedalBike; "Caminar" -> Icons.Filled.DirectionsWalk; else -> Icons.Filled.DirectionsCar },contentDescription=mode,tint=Color(0xFFB9C2C5),modifier=Modifier.size(30.dp))
         }
-        Row(Modifier.fillMaxWidth().align(Alignment.TopCenter).padding(start=0.dp,end=2.dp,top=8.dp,bottom=8.dp),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.Top){
+        Row(Modifier.fillMaxWidth().align(Alignment.TopCenter).padding(start=0.dp,end=0.dp,top=38.dp,bottom=8.dp),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically){
             Column(horizontalAlignment=Alignment.Start){
                 Text("ALTITUD",color=Color(0xFF9BA7AB),fontSize=10.sp,fontWeight=FontWeight.Bold,letterSpacing=1.sp)
                 Text(if(altitude!=null && altitude.isFinite()) "%.1f".format(altitude) else "--",color=Color(0xFFF0F2F3),fontSize=22.sp,fontWeight=FontWeight.Bold)
                 Text("m",color=Color(0xFF9BA7AB),fontSize=11.sp)
             }
-            Column(horizontalAlignment=Alignment.CenterHorizontally){
+            Column(Modifier.offset(x=18.dp),horizontalAlignment=Alignment.CenterHorizontally){
                 Box(Modifier.size(58.dp).background(Color(0xFF080A0B),CircleShape).border(1.dp,Color(0xFF596268),CircleShape),contentAlignment=Alignment.Center){
                     Box(Modifier.fillMaxSize().rotate(-heading)){
                         Text("N",Modifier.align(Alignment.TopCenter).padding(top=2.dp),color=Color(0xFFFF5A5A),fontSize=10.sp,fontWeight=FontWeight.Black)
